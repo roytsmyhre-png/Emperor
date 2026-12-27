@@ -9,5 +9,5 @@ if not defined G (
   pause
   exit /b 1
 )
-if not exist "%~dp0.godot\imported" "%G%" --headless --path "%~dp0." --import
+if not exist "%~dp0.godot\imported\fjell.webp-*.ctex" "%G%" --headless --path "%~dp0." --import
 if "%~1"=="" ( start "" "%G:_console=%" --path "%~dp0." ) else ( "%G%" --path "%~dp0." %* )

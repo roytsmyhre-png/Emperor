@@ -283,5 +283,5 @@ func _oversikt() -> void:
 	siste.reverse()
 	for h in siste:
 		var t := Stil.tekst("%d: %s" % [h.turn, h.text], 14, h.kind != "")
-		if h.kind == "bad": t.add_theme_color_override("font_color", Color("#9c1a10"))
+		if h.kind == "bad": t.add_theme_color_override("font_color", Color("#e07a62"))
 		legg(Stil.innholdsknapp(t, func() -> void: if h.x >= 0: s.kart.sentrer(Vector2(h.x, h.y)), "Logg"))

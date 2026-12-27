@@ -463,15 +463,17 @@ Prosjektet ligger rett i denne mappen.
 | `spill.gd`, `spill.tscn` | Styring, rundegang, lagring og oppsett av vinduet |
 | `motor.gd` | Regler og spilltilstand, uten kode for skjerm eller mus. Tallene for balanse står øverst |
 | `ki.gd` | Datamotstanderne |
-| `figurer.gd` | Fargelegger SVG-figurene og gjør dem til teksturer |
+| `figurer.gd` | Henter figurene fra bildetavlene |
 | `modell/` | Enhetstype, enhet, by og spiller |
 | `skjerm/kart.gd`, `*.gdshader` | Kartet, med terreng og tåke som shadere |
 | `skjerm/fjell.gd` | Slår sammen fjell og tegner dem som massiver |
+| `skjerm/vei.gd` og `skjerm/vei.gdshader` | Legger vei, jernbane og bruer som myke kurver og gir dem utseende |
 | `skjerm/minikart.gd` | Minikartet |
 | `skjerm/panel.gd` | Panelet til høyre |
 | `skjerm/dialog.gd` | Startskjerm, kamprapport, forskning, rikene, hjelp og slutt |
 | `skjerm/stil.gd`, `kantboks.gd` | Farger, skrifter og knapper |
-| `grafikk/` | SVG-figurer, tittelbilde og ikon |
+| `grafikk/` | Ferdige bilder av figurer, skog og fjell, samt tittelbilde og ikon |
+| `grafikkverktoy/` | Eget lite Godot-prosjekt med 3D-modellene som bildene er laget av |
 | `test/` | Regeltest og fasitpartier |
 
 Skriftene er Barlow Condensed og Atkinson Hyperlegible hvis de er installert, ellers Bahnschrift og Verdana.
@@ -499,6 +501,24 @@ Nesten alle tallene i dette dokumentet står øverst i `motor.gd`:
 
 Hjelpeteksten i spillet henter de fleste tallene derfra. Denne filen må oppdateres for hånd.
 
+### Endre grafikken
+
+Enheter, byer, skog og fjell er bygget som 3D-modeller i kode og tatt bilde av på forhånd. Spillet selv viser bare de ferdige bildene. Hav, slette, elver og veier tegnes av spillet.
+
+| Fil i `grafikkverktoy/` | Innhold |
+|---|---|
+| `modeller.gd` | Modellene, én funksjon per figur |
+| `bygg.gd` | Byggeklosser og materialer |
+| `lag.gd` | Lys, kamera, fjellformer og lagring av bildene |
+
+Lag bildene på nytt etter en endring. Det tar under ett minutt og krever et skjermkort med støtte for Vulkan eller Direct3D 12:
+
+```powershell
+godot --path grafikkverktoy --rendering-method forward_plus -- enheter skog fjell plakat
+```
+
+Kjør bare de delene du har endret, for eksempel `enheter`. Er ikke `godot` tilgjengelig som kommando, bruker du hele stien til programmet.
+
 ### Test
 
 Regeltesten kontrollerer reglene i oppstilte situasjoner og spiller så partier der bare datamotstandere deltar. Tallene er første og siste frø, kart og høyeste antall runder:
@@ -517,4 +537,4 @@ Fasiten er laget med den første utgaven av spillet, før fjellhøyder, elver, j
 
 ### Lage en egen .exe
 
-Da må eksportmalene til Godot 4.8 installeres først: **Redigeringsprogram → Håndter eksportmaler**. Velg deretter **Prosjekt → Eksporter → Windows Desktop**. Ta med `*.svg` i filteret for filer som ikke er ressurser, siden figurene leses rett fra SVG-filene. Eksport er ikke prøvd ennå.
+Da må eksportmalene til Godot 4.8 installeres først: **Redigeringsprogram → Håndter eksportmaler**. Velg deretter **Prosjekt → Eksporter → Windows Desktop**. Eksport er ikke prøvd ennå.

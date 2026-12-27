@@ -127,19 +127,21 @@ func _bygg_vindu() -> void:
 	add_child(alt_)
 	# Topplinje
 	var topp := PanelContainer.new()
-	var blå := Stil.fyll(Stil.BLÅ, 6)
+	var blå := Stil.fyll(Stil.TOPP, 6)
+	blå.border_width_bottom = 1
+	blå.border_color = Stil.KANT
 	blå.content_margin_left = 12
 	topp.add_theme_stylebox_override("panel", blå)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 18)
 	var t := Stil.tittel("Emperor", 32, false)
 	t.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	t.add_theme_color_override("font_color", Color.WHITE)
+	t.add_theme_color_override("font_color", Stil.TEKST)
 	h.add_child(t)
 	for k in 3:
 		var l := Stil.tittel("", 21, false)
 		l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		l.add_theme_color_override("font_color", Color.WHITE)
+		l.add_theme_color_override("font_color", Stil.TEKST)
 		h.add_child(l)
 		_tall.append(l)
 	var luft := Control.new()
@@ -185,13 +187,14 @@ func _bygg_vindu() -> void:
 	infoboks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_info = Stil.tekst("")
 	_info.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_info.add_theme_color_override("font_color", Color.WHITE)
+	_info.add_theme_color_override("font_color", Stil.TEKST)
 	infoboks.add_child(_info)
+	infoboks.hide()
 	over.add_child(infoboks)
 	_toast = PanelContainer.new()
 	var lys := Stil.fyll(Stil.LYS, 9)
-	lys.set_border_width_all(2)
-	lys.border_color = Stil.BLEKK
+	lys.set_border_width_all(1)
+	lys.border_color = Stil.GULL
 	_toast.add_theme_stylebox_override("panel", lys)
 	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_toast.offset_top = 12
@@ -637,6 +640,11 @@ func utfør(a: String) -> void:
 			_etter(u)
 
 
+func _vis_info(t: String) -> void:
+	_info.text = t
+	_info.get_parent().visible = t != ""
+
+
 # ---------- Rundegang ----------
 func avslutt_runde() -> void:
 	if opptatt or not Motor.klar or Motor.over: return
@@ -762,7 +770,7 @@ func beskriv(x: int, y: int) -> String:
 func _pek(r: Vector2i) -> void:
 	if opptatt or dialog.visible or r == _pekt: return
 	_pekt = r
-	_info.text = beskriv(r.x, r.y)
+	_vis_info(beskriv(r.x, r.y))
 	var inne := Motor.inside(r.x, r.y)
 	var i := Motor.idx(r.x, r.y)
 	if not valgt:
@@ -804,7 +812,7 @@ func _klikk(r: Vector2i, tving: bool) -> void:
 			alle.append_array(v.hold)
 		velg(alle[(alle.find(valgt) + 1) % alle.size()], false)
 	elif u: _send(u, x, y)
-	else: _info.text = beskriv(x, y)
+	else: _vis_info(beskriv(x, y))
 
 const PILER := { KEY_UP: Vector2i(0, -1), KEY_DOWN: Vector2i(0, 1), KEY_LEFT: Vector2i(-1, 0), KEY_RIGHT: Vector2i(1, 0), KEY_KP_8: Vector2i(0, -1), KEY_KP_2: Vector2i(0, 1), KEY_KP_4: Vector2i(-1, 0), KEY_KP_6: Vector2i(1, 0), KEY_KP_7: Vector2i(-1, -1), KEY_KP_9: Vector2i(1, -1), KEY_KP_1: Vector2i(-1, 1), KEY_KP_3: Vector2i(1, 1) }
 const TASTER := { KEY_N: "next", KEY_G: "goto", KEY_U: "explore", KEY_V: "sentry", KEY_O: "skip", KEY_B: "fort", KEY_S: "shoot", KEY_ESCAPE: "overview" }

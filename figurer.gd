@@ -1,17 +1,16 @@
 extends Node
-## Gjør SVG-figurene i grafikk/ om til teksturer med spillerens farger. Lastes som autoload under navnet Figurer.
-## I filene er #010203 spillerens farge, #040506 den lyse, #070809 den mørke og #0d0c11 den mørkeste.
+## Henter figurene fra bildetavlene i grafikk/. Lastes som autoload under navnet Figurer.
+## Tavlene er laget av 3D-modellene i grafikkverktoy/, én tavle for hver spillerfarge.
 
-const MØRK := Color("#15131c")
-const NØYTRAL := { color = "#8b8792", light = "#c3bfca" }
-const NIVÅER := [32, 64, 128, 256] ## Piksler per figur
-const PYNT := { "skog": [0, 12], "gress": [12, 8], "krus": [20, 8] } ## Første celle og antall i pyntetavlen
-const CELLE := 192   ## Piksler per celle. Cellene dekker 96 x 96 enheter: ruten på 64 og 16 utenfor på hver side.
-const KOLONNER := 8
+const MØRK := Color("#0c0e10")
+const NØYTRAL := { color = "#8a8780", light = "#c9c5ba" }
+const REKKEFØLGE := ["army", "tank", "artillery", "general", "radar", "airfield", "sam", "fortress", "fortress2", "fortress3", "fighter", "bomber", "patrol", "transport", "destroyer", "sub", "carrier", "battleship", "by1", "by2", "by3", "mur1", "mur2", "mur3", "wall", "bags", "barracks", "industry", "road", "rail", "obs", "jern", "olje"] ## Som i grafikkverktoy/lag.gd
+const KOLONNER := 7
+const CELLE := 192  ## Piksler per figur
+const PYNT := { "skog": [0, 12], "kratt": [12, 8] } ## Første celle og antall i skog.webp. Cellene dekker 96 x 96 enheter: ruten på 64 og 16 utenfor på hver side.
 
-var _tekst := {}
+var _bilder := {}
 var _teksturer := {}
-var _pynt: ImageTexture
 
 
 func farge(o: int) -> Color:
@@ -20,51 +19,31 @@ func farge(o: int) -> Color:
 func lys(o: int) -> Color:
 	return Color(NØYTRAL.light if o < 0 else Motor.PLAYERS[o].light)
 
-func _svg(navn: String) -> String:
-	if not _tekst.has(navn): _tekst[navn] = FileAccess.get_file_as_string("res://grafikk/%s.svg" % navn)
-	return _tekst[navn]
+func _bilde(navn: String) -> Image:
+	if not _bilder.has(navn): _bilder[navn] = (load("res://grafikk/%s.webp" % navn) as Texture2D).get_image()
+	return _bilder[navn]
 
-func _bilde(tekst: String, skala: float) -> Image:
-	var b := Image.new()
-	var feil := b.load_svg_from_string(tekst, skala)
-	if feil: push_error("Kunne ikke tegne figuren: %s" % error_string(feil))
-	return b
+func _tekstur(b: Image) -> ImageTexture:
+	b.generate_mipmaps()
+	return ImageTexture.create_from_image(b)
 
-## Figuren t i fargene til spiller o, minst px piksler bred
-func sprite(t: String, o: int, px: float) -> ImageTexture:
-	var nivå: int = NIVÅER[-1]
-	for n: int in NIVÅER:
-		if n >= px * 0.95:
-			nivå = n
-			break
-	var nøkkel := "%s %d %d" % [t, o, nivå]
+## Hele bildet som tekstur som kan forminskes pent
+func tavle(navn: String) -> ImageTexture:
+	if not _teksturer.has(navn): _teksturer[navn] = _tekstur(_bilde(navn).duplicate())
+	return _teksturer[navn]
+
+## Figuren t i fargene til spiller o
+func sprite(t: String, o: int) -> ImageTexture:
+	var nøkkel := "%s %d" % [t, o]
 	if not _teksturer.has(nøkkel):
-		var f := farge(o)
-		var d := f.lerp(MØRK, 0.42)
-		var s := _svg(t).replace("#010203", "#" + f.to_html(false)).replace("#040506", "#" + lys(o).to_html(false)).replace("#070809", "#" + d.to_html(false)).replace("#0d0c11", "#" + d.lerp(MØRK, 0.4).to_html(false))
-		var b := _bilde(s, nivå / 64.0)
-		b.generate_mipmaps()
-		_teksturer[nøkkel] = ImageTexture.create_from_image(b)
+		var n := REKKEFØLGE.find(t)
+		if n < 0: push_error("Figuren finnes ikke: " + t)
+		_teksturer[nøkkel] = _tekstur(_bilde("figurer%d" % (o + 1)).get_region(Rect2i(n % KOLONNER * CELLE, n / KOLONNER * CELLE, CELLE, CELLE)))
 	return _teksturer[nøkkel]
-
-## Trær, gress og bølger samlet i én tekstur, så hele kartet tegnes i én omgang
-func pynt() -> ImageTexture:
-	if _pynt: return _pynt
-	var tavle := Image.create_empty(CELLE * KOLONNER, CELLE * 4, false, Image.FORMAT_RGBA8)
-	for navn: String in PYNT:
-		for k: int in PYNT[navn][1]:
-			var b := _bilde(_svg(navn + str(k)), CELLE / 96.0)
-			b.convert(Image.FORMAT_RGBA8)
-			var c := celle(navn, k)
-			var inn := 0 if b.get_width() == CELLE else CELLE / 6
-			tavle.blit_rect(b, Rect2i(Vector2i.ZERO, b.get_size()), Vector2i(c.position) + Vector2i(inn, inn))
-	tavle.generate_mipmaps()
-	_pynt = ImageTexture.create_from_image(tavle)
-	return _pynt
 
 func celle(navn: String, k: int) -> Rect2:
 	var n: int = PYNT[navn][0] + k % PYNT[navn][1]
-	return Rect2(n % KOLONNER * CELLE, n / KOLONNER * CELLE, CELLE, CELLE)
+	return Rect2(n % 8 * CELLE, n / 8 * CELLE, CELLE, CELLE)
 
 ## Fast, tilfeldig tall mellom 0 og 1 for en rute
 func hash2(x: int, y: int) -> float:

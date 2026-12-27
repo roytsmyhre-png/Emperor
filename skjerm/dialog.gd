@@ -15,19 +15,18 @@ func _init() -> void:
 	visible = false
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var slør := ColorRect.new()
-	slør.color = Color(0.082, 0.075, 0.11, 0.69)
+	slør.color = Color(0.02, 0.025, 0.03, 0.72)
 	slør.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(slør)
 	var midt := CenterContainer.new()
 	midt.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(midt)
 	var b := Stil.fyll(Stil.PANEL)
-	b.set_border_width_all(3)
-	b.border_color = Stil.BLEKK
-	b.shadow_color = Color(0.082, 0.075, 0.11, 0.5)
-	b.shadow_size = 1
-	b.shadow_offset = Vector2(8, 8)
-	b.set_content_margin_all(3)
+	b.set_border_width_all(1)
+	b.border_color = Stil.KANT
+	b.shadow_color = Color(0, 0, 0, 0.55)
+	b.shadow_size = 24
+	b.set_content_margin_all(1)
 	_ramme.add_theme_stylebox_override("panel", b)
 	midt.add_child(_ramme)
 	var v := VBoxContainer.new()

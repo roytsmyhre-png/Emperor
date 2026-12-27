@@ -4,8 +4,8 @@ uniform sampler2D syn : filter_nearest, repeat_disable;     // R = utforsket, G 
 uniform sampler2D syn_myk : filter_linear, repeat_disable;  // samme bilde
 uniform vec2 felt;
 uniform bool enkel = false;                                 // minikartet viser bare det ukjente
-const vec3 UKJENT = vec3(0.09, 0.082, 0.122);
-const vec3 DEMPET = vec3(0.082, 0.075, 0.133);
+const vec3 UKJENT = vec3(0.03, 0.036, 0.042);
+const vec3 DEMPET = vec3(0.025, 0.032, 0.04);
 
 bool mork(ivec2 q) {
 	return q.x >= 0 && q.y >= 0 && q.x < int(felt.x) && q.y < int(felt.y) && texelFetch(syn, q, 0).r < 0.5;
@@ -31,7 +31,7 @@ void fragment() {
 		if (!h && !o && mork(q + ivec2(1, -1))) lys *= 1.0 - kant(length(vec2(64.0 - f.x, f.y)));
 		if (!h && !n && mork(q + ivec2(1, 1))) lys *= 1.0 - kant(length(64.0 - f));
 		if (!v && !n && mork(q + ivec2(-1, 1))) lys *= 1.0 - kant(length(vec2(f.x, 64.0 - f.y)));
-		float a = (1.0 - texture(syn_myk, UV).g) * 0.44;
+		float a = (1.0 - texture(syn_myk, UV).g) * 0.5;
 		float dekk = 1.0 - (1.0 - a) * lys;
 		COLOR = vec4((UKJENT * (1.0 - lys) + DEMPET * a * lys) / max(dekk, 0.0001), dekk);
 	}

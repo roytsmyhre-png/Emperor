@@ -1,13 +1,19 @@
 class_name Stil extends RefCounted
 ## Farger, skrifter, tema og små byggeklosser for paneler og dialoger.
 
-const BLEKK := Color("#15131c")
-const PANEL := Color("#d9d5c9")
-const LYS := Color("#f7f4ea")
-const MØRK := Color("#8f8a7d")
-const RØD := Color("#c92a1e")
-const BLÅ := Color("#2450c4")
-const GRØNN := Color("#58b04a")
+const TEKST := Color("#d8d4c8")
+const BLEKK := Color("#0b0d0f")   ## Ytterkanter og mørke felt
+const PANEL := Color("#1d2124")
+const LYS := Color("#2c3236")     ## Under musepekeren
+const KANT := Color("#4a5257")    ## Lys kant øverst på knapper
+const MØRK := Color("#14171a")
+const RØD := Color("#8c2a1c")
+const TOPP := Color("#14181b")
+const GRØNN := Color("#66853f")
+const GULL := Color("#b98f3a")
+const FLATE := Color("#282d31")   ## Knapper
+const OVER := Color("#343b40")
+const VALGT := Color("#3b3625")
 
 static var _titt: Font
 static var _brød: Font
@@ -45,8 +51,8 @@ static func tema() -> Theme:
 	var t := Theme.new()
 	t.default_font = brødfont()
 	t.default_font_size = 14
-	t.set_color("font_color", "Label", BLEKK)
-	t.set_color("default_color", "RichTextLabel", BLEKK)
+	t.set_color("font_color", "Label", TEKST)
+	t.set_color("default_color", "RichTextLabel", TEKST)
 	t.set_font("bold_font", "RichTextLabel", fetfont())
 	t.set_constant("line_separation", "RichTextLabel", 3)
 	t.set_font("font", "Button", tittelfont())
@@ -54,33 +60,33 @@ static func tema() -> Theme:
 	t.set_constant("separation", "VBoxContainer", 6)
 	var fokus := StyleBoxFlat.new()
 	fokus.draw_center = false
-	fokus.set_border_width_all(3)
-	fokus.border_color = RØD
+	fokus.set_border_width_all(2)
+	fokus.border_color = GULL
 	t.set_stylebox("focus", "Button", fokus)
-	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: t.set_color(k, "Button", BLEKK)
-	t.set_color("font_disabled_color", "Button", Color("#6d685c"))
-	t.set_stylebox("normal", "Button", Kantboks.lag(PANEL, LYS, MØRK))
-	t.set_stylebox("hover", "Button", Kantboks.lag(LYS, LYS, MØRK))
-	t.set_stylebox("pressed", "Button", Kantboks.lag(LYS, MØRK, LYS))
-	t.set_stylebox("hover_pressed", "Button", Kantboks.lag(LYS, MØRK, LYS))
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: t.set_color(k, "Button", TEKST)
+	t.set_color("font_disabled_color", "Button", Color("#73756f"))
+	t.set_stylebox("normal", "Button", Kantboks.lag(FLATE, KANT, MØRK))
+	t.set_stylebox("hover", "Button", Kantboks.lag(OVER, KANT, MØRK))
+	t.set_stylebox("pressed", "Button", Kantboks.lag(VALGT, MØRK, GULL))
+	t.set_stylebox("hover_pressed", "Button", Kantboks.lag(VALGT, MØRK, GULL))
 	t.set_stylebox("disabled", "Button", Kantboks.lag(PANEL, LYS, MØRK))
-	_variant(t, "Viktig", RØD, Color("#a91f14"), Color("#f08a7c"), Color("#7c1209"))
+	_variant(t, "Viktig", RØD, Color("#a5351f"), Color("#c0604a"), Color("#4e140c"))
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: t.set_color(k, "Viktig", Color.WHITE)
-	t.set_color("font_disabled_color", "Viktig", Color("#f3c1ba"))
+	t.set_color("font_disabled_color", "Viktig", Color("#b98f86"))
 	t.set_font_size("font_size", "Viktig", 24)
-	_variant(t, "Ferdig", GRØNN, GRØNN, LYS, MØRK)
-	_variant(t, "Aktiv", Color.WHITE, Color.WHITE, RØD, RØD)
-	_variant(t, "God", PANEL, LYS, LYS, MØRK, Color("#2f8a45"))
-	_variant(t, "Tap", PANEL, LYS, LYS, MØRK, RØD)
-	_variant(t, "Andre", PANEL, LYS, LYS, MØRK, MØRK)
+	_variant(t, "Ferdig", Color("#36461f"), Color("#36461f"), Color("#66853f"), MØRK)
+	_variant(t, "Aktiv", VALGT, VALGT, GULL, GULL)
+	_variant(t, "God", FLATE, OVER, KANT, MØRK, GRØNN)
+	_variant(t, "Tap", FLATE, OVER, KANT, MØRK, Color("#a5351f"))
+	_variant(t, "Andre", FLATE, OVER, KANT, MØRK, KANT)
 	t.set_type_variation("Logg", "Button")
 	for k in ["normal", "disabled"]: t.set_stylebox(k, "Logg", StyleBoxEmpty.new())
 	for k in ["hover", "pressed"]: t.set_stylebox(k, "Logg", fyll(LYS))
 	for l: Array in [["VScrollBar", 12], ["HScrollBar", 12]]:
-		t.set_stylebox("scroll", l[0], fyll(Color("#c4bfb1"), 5))
-		t.set_stylebox("grabber", l[0], fyll(MØRK))
-		t.set_stylebox("grabber_highlight", l[0], fyll(Color("#6d685c")))
-		t.set_stylebox("grabber_pressed", l[0], fyll(BLEKK))
+		t.set_stylebox("scroll", l[0], fyll(MØRK, 5))
+		t.set_stylebox("grabber", l[0], fyll(KANT))
+		t.set_stylebox("grabber_highlight", l[0], fyll(Color("#69737a")))
+		t.set_stylebox("grabber_pressed", l[0], fyll(GULL))
 	_tema = t
 	return t
 
@@ -123,7 +129,7 @@ static func rik(s: String) -> RichTextLabel:
 	l.text = s
 	return l
 
-## Hvit tekst på mørk bunn
+## Lys tekst på mørkere bunn
 static func melding(s: String) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", fyll(BLEKK, 8))
@@ -142,7 +148,7 @@ static func knapp(s: String, gjør: Callable, variant := "") -> Button:
 
 static func ikon(t: String, o: int, størrelse: int) -> TextureRect:
 	var r := TextureRect.new()
-	r.texture = Figurer.sprite("by3" if t == "by" else t, o, størrelse * 2)
+	r.texture = Figurer.sprite("by3" if t == "by" else t, o)
 	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
