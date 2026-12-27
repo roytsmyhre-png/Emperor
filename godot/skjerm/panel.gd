@@ -69,7 +69,7 @@ func _enhet(u: Enhet) -> void:
 	legg(Stil.tekst("Styrke %d av %d%s" % [u.hp, M.max_hp(u), ", trent i kaserne" if u.drill else ""]))
 	legg(Stil.måler(float(u.hp) / M.max_hp(u)))
 	var l := "Bevegelse %s av %d" % [Spill.tall(maxf(0, u.mv)), M.max_mv(u)]
-	if u.mv < 0: l += ". Krysset elv og mister %s neste runde" % Spill.tall(-u.mv)
+	if u.mv < 0: l += ". Krevende terreng tar %s av neste runde" % Spill.tall(-u.mv)
 	if u.t == "sam": l = "Skudd igjen denne runden: %d av %d. Rekkevidde %d felt" % [u.sh, M.SAM.shots, M.SAM.range]
 	elif u.T.fixed: l = "Ser %d felt" % M.sight(u)
 	if u.T.fuel: l += ", drivstoff %d av %d" % [u.fuel, u.T.fuel]

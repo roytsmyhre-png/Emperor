@@ -66,7 +66,7 @@ func ledig(u: Enhet) -> bool: ## venter på ordre
 		var i := Motor.idx(u.x, u.y)
 		if Motor.city[i]: return false
 		for j in Motor.neigh(i):
-			if Motor.ter[j]: return true
+			if Motor.walkable(j): return true
 		return false
 	return true
 
@@ -449,7 +449,7 @@ func _bygg_stasjon() -> void:
 		toast("Ruten er ikke ledig lenger.")
 		return
 	plass = {}
-	_ferdig_valgt(c, "%s bygger %s." % [c.name, Motor.TYPES[t].n])
+	_ferdig_valgt(c, "%s bygger %s." % [c.name, Motor.low(Motor.TYPES[t].n)])
 
 func _ferdig_valgt(c: By, melding: String) -> void:
 	sti = _bysti()
@@ -723,6 +723,7 @@ func beskriv(x: int, y: int) -> String:
 	var c := Motor.city_at(i)
 	var u := valgt
 	var ut: Array[String] = [["Hav", "Slette", "Skog", "Fjell"][Motor.ter[i]]]
+	if Motor.high[i]: ut[0] = "Fjell, høyde %d%s" % [Motor.high[i], ", kan ikke passeres av landenheter" if Motor.high[i] == Motor.PEAK else ""]
 	var mur := 0
 	if c:
 		var o := kjent_eier(c)

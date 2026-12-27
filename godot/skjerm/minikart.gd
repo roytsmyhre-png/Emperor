@@ -48,6 +48,8 @@ func _tegn() -> void:
 	if not Motor.klar or kart.laast: return
 	var alt := kart.spill.alt
 	var k := _prikker.size.x / Motor.W
+	for i in Motor.W * Motor.H: # topper som ikke kan passeres
+		if Motor.high[i] == Motor.PEAK and (alt or Motor.players[Spill.ME].seen[i]): _prikker.draw_rect(Rect2(i % Motor.W * k, i / Motor.W * k, k, k), Color("#cfd4e2"))
 	for i in Motor.roads:
 		if alt or Motor.road_known(Spill.ME, i): _prikker.draw_rect(Rect2(i % Motor.W * k + 1, i / Motor.W * k + 1, k - 2, k - 2), Color("#5b5f6b") if Motor.rail_known(Spill.ME, i) or (alt and Motor.rail[i]) else Color("#e8cd97"))
 	for i in Motor.W * Motor.H:

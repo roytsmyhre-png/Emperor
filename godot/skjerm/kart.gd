@@ -192,8 +192,11 @@ func _figur(n: CanvasItem, t: String, o: int, x: int, y: int, skala := 1.0, løf
 func _tegn_pynt() -> void:
 	if not Motor.klar: return
 	var tavle := Figurer.pynt()
+	var fjell := Fjelltegner.blokker()
 	for i in Motor.W * Motor.H:
-		var navn: String = ["krus", "gress", "skog", "fjell"][Motor.ter[i]]
+		if fjell.has(i): Fjelltegner.tegn(_pynt, fjell[i])
+		if Motor.ter[i] == Motor.FJELL: continue
+		var navn: String = ["krus", "gress", "skog"][Motor.ter[i]]
 		_pynt.draw_texture_rect_region(tavle, Rect2(i % Motor.W * RUTE - 16, i / Motor.W * RUTE - 16, 96, 96), Figurer.celle(navn, int(Figurer.hash2(i, 77) * 24)))
 
 ## Elvene bukter seg mellom rutene. Kurvene går fra midten av én kant til midten av den neste, med hjørnet som styrepunkt.
@@ -211,18 +214,27 @@ func _tegn_elv() -> void:
 		if Motor.river[i] & 2: kant.call(h - Vector2i(1, 0), h)
 	var punkt := {}
 	var kilde := {}
+	var munning := {}
 	for v: Vector2i in naboer:
 		var hav := Vector2.ZERO
+		var ruter := 0
 		for q: Vector2i in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]:
 			var t := v + q
-			if not Motor.inside(t.x, t.y) or not Motor.ter[Motor.idx(t.x, t.y)]: hav += Vector2(q) + Vector2(0.5, 0.5)
-		var sving := Vector2(Figurer.hash2(v.x * 97 + v.y, 5) - 0.5, Figurer.hash2(v.x * 97 + v.y, 6) - 0.5) * 24
-		punkt[v] = Vector2(v) * RUTE + (hav.normalized() * 26 if hav else sving)
-		kilde[v] = naboer[v].size() == 1 and not hav
+			if not Motor.inside(t.x, t.y) or not Motor.ter[Motor.idx(t.x, t.y)]:
+				hav += Vector2(q) + Vector2(0.5, 0.5)
+				ruter += 1
+		var sving := Vector2(Figurer.hash2(v.x * 97 + v.y, 5) - 0.5, Figurer.hash2(v.x * 97 + v.y, 6) - 0.5) * 32
+		punkt[v] = Vector2(v) * RUTE + (hav.normalized() * [0, 26, 14, 4, 0][ruter] if ruter else sving)
+		munning[v] = ruter > 0
+		kilde[v] = naboer[v].size() == 1 and not ruter
 	var linjer: Array[PackedVector2Array] = []
+	var ut: Array[PackedVector2Array] = [] # siste stykke mot havet, som blekner
 	for v: Vector2i in naboer:
 		var l: Array = naboer[v]
 		var p: Vector2 = punkt[v]
+		if munning[v]:
+			for a: Vector2i in l: ut.append(PackedVector2Array([(p + punkt[a]) / 2, p]))
+			continue
 		if l.size() == 1: linjer.append(PackedVector2Array([p, (p + punkt[l[0]]) / 2]))
 		for a in l.size(): for b in range(a + 1, l.size()):
 			var fra: Vector2 = (p + punkt[l[a]]) / 2
@@ -235,6 +247,7 @@ func _tegn_elv() -> void:
 			_elv.draw_polyline(l, lag[1], lag[0], true)
 			_elv.draw_circle(l[0], lag[0] / 2, lag[1], true, -1, true)
 			_elv.draw_circle(l[-1], lag[0] / 2, lag[1], true, -1, true)
+		for l in ut: _elv.draw_polyline_colors(PackedVector2Array([l[0], l[0].lerp(l[1], 0.35), l[1]]), PackedColorArray([lag[1], lag[1], Color(lag[1], 0)]), lag[0], true)
 	for v: Vector2i in kilde:
 		if kilde[v]: _elv.draw_circle(punkt[v], 3.5, Color("#c4e8fa"), true, -1, true)
 

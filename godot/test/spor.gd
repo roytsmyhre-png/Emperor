@@ -95,9 +95,10 @@ func _ready() -> void:
 
 func parti(o: Dictionary, fasit: PackedStringArray) -> void:
 	for f in ["rivals", "seed"]: o[f] = int(o[f])
-	KI.jernbane = false # nettversjonen har verken jernbane, festninger eller elver
+	KI.jernbane = false # nettversjonen har verken jernbane, festninger, elver eller ulike fjellhøyder
 	KI.festninger = false
 	o.elver = false
+	o["høyder"] = false
 	Motor.create(o)
 	var verst := 0
 	var t0 := Time.get_ticks_msec()

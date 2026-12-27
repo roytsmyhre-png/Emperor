@@ -5,7 +5,7 @@ extends Node
 const MØRK := Color("#15131c")
 const NØYTRAL := { color = "#8b8792", light = "#c3bfca" }
 const NIVÅER := [32, 64, 128, 256] ## Piksler per figur
-const PYNT := { "skog": [0, 12], "fjell": [12, 12], "gress": [24, 8], "krus": [32, 8] } ## Første celle og antall i pyntetavlen
+const PYNT := { "skog": [0, 12], "gress": [12, 8], "krus": [20, 8] } ## Første celle og antall i pyntetavlen
 const CELLE := 192   ## Piksler per celle. Cellene dekker 96 x 96 enheter: ruten på 64 og 16 utenfor på hver side.
 const KOLONNER := 8
 
@@ -47,10 +47,10 @@ func sprite(t: String, o: int, px: float) -> ImageTexture:
 		_teksturer[nøkkel] = ImageTexture.create_from_image(b)
 	return _teksturer[nøkkel]
 
-## Trær, fjell, gress og bølger samlet i én tekstur, så hele kartet tegnes i én omgang
+## Trær, gress og bølger samlet i én tekstur, så hele kartet tegnes i én omgang
 func pynt() -> ImageTexture:
 	if _pynt: return _pynt
-	var tavle := Image.create_empty(CELLE * KOLONNER, CELLE * 5, false, Image.FORMAT_RGBA8)
+	var tavle := Image.create_empty(CELLE * KOLONNER, CELLE * 4, false, Image.FORMAT_RGBA8)
 	for navn: String in PYNT:
 		for k: int in PYNT[navn][1]:
 			var b := _bilde(_svg(navn + str(k)), CELLE / 96.0)

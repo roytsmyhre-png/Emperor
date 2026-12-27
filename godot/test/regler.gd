@@ -50,6 +50,29 @@ func regler() -> void:
 	ok("samme frø gir samme elver", M.river == elver)
 	M.create({ size = "liten", rivals = 1, seed = 5, elver = false })
 	ok("elvene endrer ikke resten av kartet", M.ter == terreng)
+	var fordeling := [0, 0, 0, 0]
+	for frø in range(1, 9):
+		M.create({ size = ["liten", "middels", "stor"][frø % 3], rivals = 1, seed = frø, elver = false })
+		for v in M.high: fordeling[v] += 1
+		ok("bare fjell har høyde", range(M.ter.size()).all(func(i: int) -> bool: return (M.high[i] > 0) == (M.ter[i] == M.FJELL)))
+		ok("høye topper står ikke ved kysten og har ingen forekomster", range(M.ter.size()).all(func(i: int) -> bool: return M.high[i] < M.PEAK or (not M.res_at[i] and Array(M.nabo[i]).all(func(j: int) -> bool: return M.ter[j] > 0))))
+		# Alt som kan passeres på en landmasse, skal fortsatt henge sammen
+		var sett := {}
+		var masser := {}
+		for i in M.ter.size():
+			if not M.walkable(i) or sett.has(i): continue
+			masser[M.comp[i]] = masser.get(M.comp[i], 0) + 1
+			var q := [i]
+			sett[i] = true
+			while q:
+				for j in M.nabo[q.pop_back()]:
+					if M.walkable(j) and not sett.has(j):
+						sett[j] = true
+						q.append(j)
+		ok("toppene stenger ikke av land", masser.values().all(func(n: int) -> bool: return n == 1))
+	print("Fjell etter høyde: ", fordeling.slice(1))
+	ok("alle høydene finnes", fordeling.min() > 0)
+	M.create({ size = "liten", rivals = 1, seed = 5, elver = false })
 	for P in M.players: P.human = false
 	var jeg := M.players[0]
 	jeg.seen.fill(1)
@@ -452,13 +475,52 @@ func regler() -> void:
 	borg.lvl = 2
 	for k in 40:
 		if borg.lvl == 1: break
-		var fly := M.spawn(1, "bomber", M.pos(ang))
+		var bfly := M.spawn(1, "bomber", M.pos(ang))
 		M.look(1)
-		ok("festningen er et mål for bombefly", M.strikes(fly).any(func(t: Dictionary) -> bool: return t.get("what") == "fortress"))
-		M.bomb_city(fly, fi, "fortress")
-		rydd([fly])
+		ok("festningen er et mål for bombefly", M.strikes(bfly).any(func(t: Dictionary) -> bool: return t.get("what") == "fortress"))
+		M.bomb_city(bfly, fi, "fortress")
+		rydd([bfly])
 	ok("bombefly tar nivåer av festningen", borg.lvl == 1)
 	rydd([b, borg])
+
+	# Fjellhøyder på N
+	var før_ter := M.ter[NI]
+	M.ter[NI] = M.FJELL
+	b = M.spawn(1, "army", N)
+	a = M.spawn(0, "army", L)
+	var vern_h := []
+	for n in [1, 2]:
+		M.high[NI] = n
+		vern_h.append(M.hit_chance(a, b, NI))
+	ok("høyde 2 verner bedre enn høyde 1", nær(vern_h[0] - vern_h[1], 0.08))
+	rydd([a, b])
+	for l: Array in [["army", 1, 0], ["army", 2, -1], ["tank", 1, 2], ["tank", 2, 1]]:
+		M.high[NI] = l[1]
+		a = M.spawn(0, l[0], L)
+		a.mv = {"army": 2, "tank": 4}[l[0]]
+		var hel: bool = a.mv == M.max_mv(a)
+		M.step(a, N.x, N.y)
+		ok("%s på høyde %d" % [l[0], l[1]], not hel or a.mv == l[2])
+		rydd([a])
+	for slag: String in ["road", "rail"]:
+		M.pave(LI, 0, slag); M.pave(NI, 0, slag)
+		a = M.spawn(0, "army", L)
+		M.step(a, N.x, N.y)
+		ok("vei gir vanlig fart over høyde 2", a.mv == full - (M.ROAD_MV if slag == "road" else M.RAIL_MV))
+		rydd([a])
+	M.road[LI] = 0; M.road[NI] = 0; M.rail[LI] = 0; M.rail[NI] = 0
+	M.index()
+	M.high[NI] = 3
+	for t in ["army", "tank", "artillery", "general"]:
+		a = M.spawn(0, t, L)
+		ok("høyde 3 stenger for " + t, not M.step(a, N.x, N.y).ok and a.x == L.x and not M.path_to(a, N.x, N.y) and not M.passable(a, NI))
+		rydd([a])
+	a = M.spawn(0, "fighter", L)
+	ok("fly passerer høyde 3", M.step(a, N.x, N.y).ok)
+	rydd([a])
+	ok("ingen stasjon eller vei på høyde 3", not M.site_ok(c, NI, "fortress") and not M.road_planner(c).find(NI))
+	M.ter[NI] = før_ter
+	M.high[NI] = 0
 
 	# Kamprapport
 	jeg.human = true
@@ -492,7 +554,7 @@ func sjekk() -> Array: ## det som ikke er gyldig i tilstanden nå
 			if M.at(i).has(u): l.append("last ligger i rutenettet")
 		else:
 			if not M.at(i).has(u): l.append("mangler i rutenettet")
-			if u.T.dom == Enhetstype.LAND and not M.ter[i]: l.append("landenhet i havet")
+			if u.T.dom == Enhetstype.LAND and not M.walkable(i) and not u.on: l.append("landenhet i havet eller på en topp")
 			if u.T.dom == Enhetstype.SEA and M.ter[i] and not (c and c.coastal): l.append("skip på land")
 			if c and c.owner != u.o: l.append("enhet i fremmed by")
 		if u.T.fixed and (c or u.on): l.append("stasjon på ulovlig sted")

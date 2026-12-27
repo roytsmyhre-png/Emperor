@@ -85,6 +85,10 @@ const ROAD_MV := 0.5
 ## Jernbane koster RAIL ganger så mye som vei på samme rute, og et steg mellom to ruter med jernbane koster RAIL_MV.
 const RAIL := 3
 const RAIL_MV := 0.25
+## Fjell har tre høyder. PEAK er for høyt for landenheter. HIGH_MV er ekstra bevegelse på høyde 2, og HILL_HIT er forsvarsfordelen etter høyde.
+const PEAK := 3
+const HIGH_MV := 1
+const HILL_HIT := [0.0, 0.12, 0.2, 0.2]
 ## Elv: ekstra bevegelse for å krysse uten vei eller jernbane, og hvor mye dårligere landenheter treffer når de angriper over den.
 const RIVER_MV := 1
 const RIVER_HIT := 0.1
@@ -121,6 +125,7 @@ var cur := 0
 var next_id := 1
 var ter := PackedByteArray()
 var road := PackedInt32Array() ## 0 uten vei, ellers 1 pluss én bit for hver spiller som har sett veien
+var high := PackedByteArray() ## Høyden på fjellet, 1 til 3, ellers 0
 var river := PackedByteArray() ## Elv langs kantene av ruten: 1 mot øst, 2 mot sør
 var rail := PackedInt32Array() ## Som road, men for jernbane. Ruter med jernbane har alltid vei også, så alt som virker på vei, virker her.
 var cities: Array[By] = []
@@ -266,6 +271,50 @@ func _label() -> PackedInt32Array:
 						q.append(j)
 			n += 1
 	return c
+
+## Høydene på fjellene. Midten av et fjellområde blir høyest. Topper som ikke kan passeres, står aldri ved kysten og stenger aldri av en del av landet.
+func _make_heights(heights: bool) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = rng + 1
+	high = PackedByteArray()
+	high.resize(W * H)
+	var grupper := {} # ruter på 2 x 2 får felles høyde, så fjellene blir sammenhengende: [sum, antall, tilfeldig]
+	var fjellnaboer := func(i: int) -> int: return Array(nabo[i]).filter(func(j: int) -> bool: return ter[j] == FJELL).size()
+	for i in W * H:
+		if ter[i] != FJELL: continue
+		var g := Vector2i(i % W / 2, i / W / 2)
+		if not grupper.has(g): grupper[g] = [0, 0, r.randf() * 3]
+		grupper[g][0] += fjellnaboer.call(i)
+		grupper[g][1] += 1
+	var topper := []
+	for i in W * H:
+		if ter[i] != FJELL: continue
+		high[i] = 1
+		if not heights: continue
+		var g: Array = grupper[Vector2i(i % W / 2, i / W / 2)]
+		var n: float = float(g[0]) / g[1] + g[2]
+		var kyst := Array(nabo[i]).any(func(j: int) -> bool: return not ter[j])
+		if n > 5.7: high[i] = 2
+		if n > 7.4 and not kyst and nabo[i].size() == 8 and not res.any(func(q: Dictionary) -> bool: return idx(q.x, q.y) == i): topper.append([n, i])
+	topper.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for q in topper:
+		if _can_block(q[1]): high[q[1]] = PEAK
+
+## Om naborutene fortsatt henger sammen når ruten i ikke kan passeres
+func _can_block(i: int) -> bool:
+	var igjen: Array = Array(nabo[i]).filter(func(j: int) -> bool: return walkable(j))
+	if not igjen: return false
+	var q := [igjen.pop_back()]
+	while q:
+		var a := pos(q.pop_back())
+		for j: int in igjen.duplicate():
+			if dist(a, pos(j)) == 1:
+				igjen.erase(j)
+				q.append(j)
+	return igjen.is_empty()
+
+func walkable(i: int) -> bool:
+	return ter[i] > 0 and high[i] < PEAK
 
 ## Elver følger kantene mellom rutene, fra innlandet og ned til kysten. De har egne tilfeldige tall, så resten av kartet blir likt med og uten elver.
 func _make_rivers() -> void:
@@ -420,6 +469,7 @@ func create(valg := {}) -> void:
 			P.human = p == 0 and not demo
 			P.seen.resize(W * H)
 			players.append(P)
+		_make_heights(valg.get("høyder", true))
 		if valg.get("elver", true): _make_rivers()
 		index()
 		for p in best.size():
@@ -466,7 +516,7 @@ func index() -> void:
 ## Hele tilstanden som en ordbok som kan skrives som JSON
 func til_ordbok() -> Dictionary:
 	return { "v": 1, "W": W, "H": H, "size": size, "rivals": rivals, "diff": diff, "seed": frø, "rng": rng if rng < 0x80000000 else rng - 0x100000000, "turn": turn, "cur": cur, "nextId": next_id,
-		"ter": Array(ter), "road": Array(road), "rail": Array(rail), "river": Array(river), "cities": cities.map(func(c: By) -> Dictionary: return c.til_ordbok()), "res": res, "units": units.map(func(u: Enhet) -> Dictionary: return u.til_ordbok()),
+		"ter": Array(ter), "road": Array(road), "rail": Array(rail), "river": Array(river), "high": Array(high), "cities": cities.map(func(c: By) -> Dictionary: return c.til_ordbok()), "res": res, "units": units.map(func(u: Enhet) -> Dictionary: return u.til_ordbok()),
 		"players": players.map(func(p: Spiller) -> Dictionary: return p.til_ordbok()), "log": hendelser, "over": over if over else null, "battles": battles }
 
 func fra_ordbok(q: Dictionary) -> void:
@@ -477,6 +527,7 @@ func fra_ordbok(q: Dictionary) -> void:
 	rail.resize(W * H)
 	river = PackedByteArray(q.get("river", []))
 	river.resize(W * H)
+	high = PackedByteArray(q.get("high", Array(ter).map(func(t: float) -> int: return int(t == FJELL)))) # eldre spill har bare lave fjell
 	cities.assign((q.cities as Array).map(func(c: Dictionary) -> By: return By.fra_ordbok(c)))
 	units.assign((q.units as Array).map(func(u: Dictionary) -> Enhet: return Enhet.fra_ordbok(u)))
 	players.assign((q.players as Array).map(func(p: Dictionary) -> Spiller: return Spiller.fra_ordbok(p)))
@@ -799,7 +850,7 @@ class Veiplan:
 				var k: By = m.city[i]
 				if k and k.owner != p: continue # veien kan gå fram til en fremmed by, men ikke gjennom
 				for j: int in m.nabo[i]:
-					if not seen[j] or not m.ter[j] or done.has(j): continue
+					if not seen[j] or not m.walkable(j) or done.has(j): continue
 					var straight: bool = i % m.W == j % m.W or i / m.W == j / m.W
 					var e := d + price(j) * 8 + (2 if straight else 3) # korteste av like billige
 					if not D.has(j) or e < D[j]:
@@ -907,7 +958,7 @@ func hit_chance(u: Enhet, foe: Enhet, i: int, view := SELV) -> float:
 	var c: By = city[i]
 	if foe.dug: p -= DUG
 	if c: p -= (0.16 if has(foe.o, "fort") else 0.07) + WALL_HIT * c.wall
-	elif ter[i] == FJELL: p -= 0.12
+	elif ter[i] == FJELL: p -= HILL_HIT[high[i]]
 	elif ter[i] == SKOG: p -= 0.07
 	if u.T.troop and ter[idx(u.x, u.y)] == HAV: p -= 0.07
 	p -= river_loss(u, i)
@@ -1272,6 +1323,7 @@ func step(u: Enhet, x: int, y: int) -> Dictionary:
 		return { ok = true, fight = true, storm = true, won = _storm(u, c), city = c }
 	if full(u, i): return _nei("Det er plass til høyst %d enheter i samme rute utenfor byer." % STACK)
 	if T.dom == LAND:
+		if high[i] == PEAK: return _nei("Fjellet er for høyt. Bare fly kan passere.")
 		if t == HAV:
 			var s := ship_with_room(i, u.o, T)
 			if not s: return _nei("Landenheter trenger et transportskip med plass.")
@@ -1284,6 +1336,7 @@ func step(u: Enhet, x: int, y: int) -> Dictionary:
 		var elv := not from_sea and not vei and crosses(idx(u.x, u.y), i)
 		_place(u, x, y)
 		u.mv = maxf(0, u.mv - vei) if vei else 0.0 if from_sea else maxf(0, u.mv - (rough(u) if t != SLETTE and not c else 1))
+		if high[i] == 2 and not vei and not from_sea: u.mv -= HIGH_MV
 		if elv: u.mv -= RIVER_MV # det enheten mangler, trekkes fra neste runde
 		var r = res_at[i]
 		if r and r.owner != u.o and T.troop:
@@ -1324,7 +1377,7 @@ func passable(u: Enhet, i: int) -> bool:
 		elif full(u, i): return false
 	match u.T.dom:
 		AIR: return true
-		LAND: return ter[i] > 0
+		LAND: return walkable(i)
 	return ter[i] == HAV or (c != null and c.coastal and not u.hold)
 
 ## Nærmeste felt der want(i) er sann. Returnerer veien dit uten startfeltet, eller en tom liste.
@@ -1381,6 +1434,7 @@ func flood(u: Enhet, want: Callable, maks := 999, force := false, mal := -1) -> 
 					f = 1 if passable(u, j) else 2
 					fri[j] = f
 				if f == 2:
+					if land and high[j] == PEAK: continue # kan aldri nås
 					var m := er_mal[j]
 					if not m:
 						m = 1 if (j == mal if mal >= 0 else want.call(j)) and (force or not full(u, j)) else 2
@@ -1391,6 +1445,7 @@ func flood(u: Enhet, want: Callable, maks := 999, force := false, mal := -1) -> 
 				elif vei and (road[j] & bit or city[j]): e = d + 2
 				else:
 					if slow > 4 and ter[j] > SLETTE and seen[j]: e = d + slow
+					if land and high[j] == 2 and seen[j]: e += HIGH_MV * 4
 					if elv and seen[j] and crosses(i, j): e += RIVER_MV * 4
 				if D[j] < 0 or e < D[j]:
 					D[j] = e
@@ -1521,7 +1576,7 @@ func turns_left(c: By) -> int:
 func site_ok(c: By, i: int, t := "") -> bool:
 	var f := fort_at(i) if t == "fortress" else null
 	if f and f.o == c.owner: return f.lvl < FORTRESS.size() and dist(c, pos(i)) <= SITE and comp[i] == comp[idx(c.x, c.y)]
-	return players[c.owner].seen[i] and ter[i] > 0 and not city[i] and dist(c, pos(i)) <= SITE and comp[i] == comp[idx(c.x, c.y)] \
+	return players[c.owner].seen[i] and walkable(i) and not city[i] and dist(c, pos(i)) <= SITE and comp[i] == comp[idx(c.x, c.y)] \
 		and not foes_seen(c.owner, i) and at(i).filter(func(u: Enhet) -> bool: return u.o == c.owner).size() < STACK
 
 func start_site(c: By, t: String, i: int) -> bool:
