@@ -538,6 +538,159 @@ func regler() -> void:
 	var tekst := JSON.stringify(M.til_ordbok())
 	M.fra_ordbok(JSON.parse_string(tekst))
 	ok("lagring gir samme spill", JSON.stringify(M.til_ordbok()) == tekst)
+	enheter_og_rapport()
+
+## Fart, reparasjon, landingsplasser, general og kaserne, kamprapport og lasting
+func enheter_og_rapport() -> void:
+	M.create({ "size": "liten", "rivals": 1, "seed": 5, "elver": false, "høyder": false })
+	for P in M.players: P.human = false
+	var jeg := M.players[0]
+	jeg.seen.fill(1)
+	var L := Vector2i(-1, -1)
+	for i in M.ter.size():
+		if L.x < 0 and range(3).all(func(k: int) -> bool: return flat(M.pos(i) + Vector2i(k, 0))): L = M.pos(i)
+	var N := L + Vector2i(1, 0)
+	var NI := M.idx(N.x, N.y)
+	var c: By = M.cities.filter(func(q: By) -> bool: return q.owner == 0)[0]
+
+	# Fart
+	var a := M.spawn(0, "tank", L)
+	ok("panser går fire felt, seks med motorisering", M.max_mv(a) == 4)
+	jeg.tech.motor = 1
+	ok("panser går fire felt, seks med motorisering", M.max_mv(a) == 6)
+	jeg.tech.erase("motor")
+	ok("panser kan befeste seg", M.fortify(a).ok)
+	rydd([a])
+	var skog := -1
+	for i in M.ter.size():
+		if skog < 0 and M.ter[i] and i % M.W < M.W - 2 and [i, i + 1, i + 2].all(func(j: int) -> bool: return not M.at(j) and not M.city_at(j)) and M.ter[i + 1] > M.SLETTE and M.ter[i + 2] > M.SLETTE: skog = i
+	ok("fant skog", skog >= 0)
+	var s := M.pos(skog)
+	a = M.spawn(0, "tank", s)
+	var b := M.spawn(0, "army", s)
+	M.step(a, s.x + 1, s.y)
+	M.step(b, s.x + 1, s.y)
+	ok("panser går to skogruter, infanteri én", a.mv == 2 and b.mv == 0 and M.step(a, s.x + 2, s.y).ok and a.mv == 0)
+	rydd([a, b])
+	M.road[M.idx(L.x, L.y)] = 1
+	M.road[NI] = 1
+	M.index()
+	var kanon := M.spawn(0, "artillery", L)
+	b = M.spawn(1, "army", N + Vector2i(1, 0))
+	M.step(kanon, N.x, N.y)
+	ok("artilleri skyter ikke etter flytting", kanon.mv == 0.5 and not M.targets(kanon) and not M.shoot(kanon, NI + 1).ok)
+	rydd([kanon, b])
+	M.road[M.idx(L.x, L.y)] = 0
+	M.road[NI] = 0
+	M.index()
+
+	# Fly
+	a = M.spawn(0, "fighter", L)
+	b = M.spawn(1, "bomber", N)
+	ok("jagerfly og bombefly møtes på like vilkår", nær(M.odds(a, b, NI), 0.5, 0.001))
+	rydd([a, b])
+	a = M.spawn(0, "bomber", L)
+	a.hp = 99
+	b = M.spawn(1, "army", N)
+	M.step(a, N.x, N.y)
+	rydd([b])
+	b = M.spawn(1, "army", N)
+	a.mv = 8
+	ok("ett bombetokt per runde", not M.step(a, N.x, N.y).ok)
+	rydd([a, b])
+	var fp := M.spawn(0, "airfield", N)
+	var fly := []
+	for k in 4:
+		fly.append(M.spawn(0, "bomber", L))
+		M.step(fly[k], N.x, N.y)
+	var femte := M.spawn(0, "bomber", L)
+	ok("full flyplass er ikke hjem for flere", M.home(femte).spot != fp and M.home(fly[1]).spot == fp)
+	ok("flyet tar av og gir plass til et nytt", M.step(fly[1], L.x, L.y).ok and not fly[1].on and M.step(femte, N.x, N.y).ok and femte.on == fp.id)
+	rydd(fly + [femte, fp])
+	var skip := M.spawn(0, "carrier", c)
+	b = M.spawn(0, "bomber", c)
+	ok("bombefly lander ikke på hangarskip", not M.board(b))
+	var jager := M.spawn(0, "fighter", c)
+	ok("jagerfly lander på hangarskip", M.board(jager))
+	rydd([jager, b, skip])
+
+	# Reparasjon til styrken fra kasernen
+	a = M.spawn(0, "army", c, 1)
+	a.hp = 1
+	M.begin_turn(0)
+	ok("repareres til styrken fra kasernen", a.hp == 3)
+	rydd([a])
+
+	# General
+	var g := M.spawn(0, "general", L)
+	a = M.spawn(0, "army", L)
+	ok("storming støttes av general", nær(M.storm_chance(M.cities.filter(func(q: By) -> bool: return q.owner < 0)[0], a), 0.7))
+	b = M.spawn(1, "army", N)
+	b.hp = 99
+	M.step(a, N.x, N.y)
+	ok("generalen får ett poeng uten seier", g.xp == 1)
+	rydd([a])
+	g.xp = 0
+	a = M.spawn(0, "army", L)
+	var g2 := M.spawn(0, "general", L)
+	ok("støtte legges ikke sammen", nær(M.hit_chance(a, b, NI), 0.6))
+	rydd([g2, b])
+	b = M.spawn(1, "tank", N)
+	b.hp = 99
+	M.step(b, L.x, L.y)
+	ok("general går tapt med ruten", not M.by_id(g.id) and not M.by_id(a.id))
+	rydd([b])
+	g = M.spawn(1, "general", N)
+	b = M.spawn(1, "army", N)
+	a = M.spawn(0, "army", L)
+	ok("synlig fiendtlig general regnes med", nær(M.hit_chance(a, b, NI), 0.4))
+	g.x = L.x + 3
+	g.xp = 5
+	var fjerne := M.units.filter(func(u: Enhet) -> bool: return u.o == 0 and u != a and M.dist(u, g) < 9)
+	ok("oppsettet skjuler generalen", not fjerne and M.dist(c, g) > 3)
+	M.index()
+	ok("usynlig general røpes ikke", not M.sees(0, g) and nær(M.hit_chance(a, b, NI), 0.5) and nær(M.hit_chance(a, b, NI, -1), 0.4))
+	rydd([g, a, b])
+	c.bar = 1
+	c.prod = "general"
+	var ved := M.pos(Array(M.nabo[M.idx(c.x, c.y)]).filter(func(i: int) -> bool: return not M.at(i))[0])
+	for k in 80:
+		if not c.bar: break
+		b = M.spawn(1, "bomber", ved)
+		M.look(1)
+		M.bomb_city(b, M.idx(c.x, c.y), "barracks")
+		rydd([b])
+	ok("rekruttering stanser uten kaserne", not c.bar and c.prod == "army")
+
+	# Kamprapport
+	jeg.human = true
+	M.battles.clear()
+	M.cur = 0
+	a = M.spawn(0, "army", L)
+	b = M.spawn(1, "army", N)
+	M.step(a, N.x, N.y)
+	ok("egne trekk rapporteres ikke", not M.battles)
+	rydd([a, b])
+	M.cur = 1
+	a = M.spawn(1, "army", L)
+	b = M.spawn(0, "army", N)
+	M.step(a, N.x, N.y)
+	rydd([a, b])
+	M.cur = 0
+	var før := M.battles.size()
+	M.pass_turn()
+	ok("rapporten tømmes når runden avsluttes", før == 1 and not M.battles)
+	while M.cur != 0: M.pass_turn()
+	jeg.human = false
+
+	# Last
+	kanon = M.spawn(0, "artillery", c)
+	a = M.spawn(0, "army", c)
+	skip = M.spawn(0, "transport", c)
+	a.dug = 1
+	M.load_all(skip)
+	ok("befestet garnison blir igjen", kanon.on == skip.id and not a.on)
+	rydd([kanon, a, skip])
 
 
 # ---------- Prøvepartier ----------

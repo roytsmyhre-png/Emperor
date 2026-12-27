@@ -1,10 +1,8 @@
 # Emperor
 
-Emperor er et turbasert 4X-strategispill for nettleseren, inspirert av det klassiske *Empire* fra 80-tallet. Du starter med én by, to infanterienheter og et mørkt kart. Utforsk, innta byer, bygg opp riket og beseire inntil tre datastyrte motstandere.
+Emperor er et turbasert 4X-strategispill, inspirert av det klassiske *Empire* fra 80-tallet. Du starter med én by, to infanterienheter og et mørkt kart. Utforsk, innta byer, bygg opp riket og beseire inntil tre datastyrte motstandere.
 
-Spillet er skrevet i ren HTML og JavaScript, uten rammeverk, byggesteg eller installasjon. All tekst i spillet er på norsk.
-
-Spillet finnes også som [Godot-prosjekt](godot/README.md), med de samme reglene. Resten av denne filen beskriver reglene og nettversjonen.
+Spillet er laget i Godot 4.8 og ligger i mappen `godot/`. All tekst i spillet er på norsk.
 
 ## Innhold
 
@@ -13,8 +11,12 @@ Spillet finnes også som [Godot-prosjekt](godot/README.md), med de samme reglene
 - [Slik går en runde](#slik-går-en-runde)
 - [Styring](#styring)
 - [Kart og bevegelse](#kart-og-bevegelse)
+- [Fjell](#fjell)
+- [Elver](#elver)
+- [Jernbane](#jernbane)
 - [Byer og produksjon](#byer-og-produksjon)
 - [Enheter](#enheter)
+- [Festninger](#festninger)
 - [Kamp](#kamp)
 - [Artilleri](#artilleri)
 - [Fly og luftvern](#fly-og-luftvern)
@@ -27,7 +29,20 @@ Spillet finnes også som [Godot-prosjekt](godot/README.md), med de samme reglene
 
 ## Kom i gang
 
-Åpne `index.html` i en moderne nettleser. Et dobbeltklikk holder.
+Du trenger Godot 4.8 (standardutgaven, ikke .NET). Mangler den, kan du installere den slik:
+
+```powershell
+winget install GodotEngine.GodotEngine
+```
+
+- **Enklest:** Dobbeltklikk `godot/start.cmd`. Den finner Godot som er installert med winget, og importerer prosjektet første gang.
+- **Fra PowerShell** i denne mappen:
+
+```powershell
+.\godot\start.cmd
+```
+
+- **Fra Godot:** Velg **Importer**, pek på `godot/project.godot` og trykk `F5`.
 
 På startskjermen velger du:
 
@@ -39,7 +54,9 @@ På startskjermen velger du:
 
 Kartet lages tilfeldig hver gang. En liten verden har rundt 17 byer, en middels rundt 31 og en stor rundt 50.
 
-Spillet lagres automatisk i nettleseren ved starten av hver runde, og ved enkelte valg underveis. Det finnes én lagringsplass, så et nytt spill erstatter det gamle. Lagringen følger nettleseren og adressen du åpnet spillet fra, og forsvinner hvis du sletter nettleserdata.
+Spillet lagres i `%APPDATA%\Godot\app_userdata\Emperor\lagring.json` ved starten av hver runde, ved enkelte valg underveis og når du lukker vinduet. Det finnes én lagringsplass, så et nytt spill erstatter det gamle.
+
+Eldre lagrede spill kan åpnes og spilles videre. Er spillet lagret før elver og fjellhøyder kom, får det ikke elver, og alle fjellene har høyde 1.
 
 ## Mål
 
@@ -99,9 +116,10 @@ Enheter kan gå i åtte retninger. Avstander telles likt rett fram og på skrå.
 |---|---|---|
 | Slette | 1 | Ingen |
 | Skog | Hele bevegelsen, halve for panser og generaler | 7 prosentpoeng |
-| Fjell | Hele bevegelsen, halve for panser og generaler | 12 prosentpoeng |
+| Fjell | Hele bevegelsen, halve for panser og generaler. Se [Fjell](#fjell) for høyde 2 og 3 | 12 eller 20 prosentpoeng |
 | By | 1 | 7 prosentpoeng, 16 med Bunkerteknikk |
 | Vei | ½ per steg mellom to ruter med vei | Som terrenget under |
+| Jernbane | ¼ per steg mellom to ruter med jernbane | Som terrenget under |
 
 Panser og generaler kommer altså to skog- eller fjellruter per runde, mens infanteri og artilleri kommer én. En enhet kan alltid gå inn i en rute så lenge den har noe bevegelse igjen.
 
@@ -114,6 +132,49 @@ Den sterkeste enheten forsvarer ruten. **Taper den, går alle enhetene i ruten t
 ### Synsfelt
 
 Byer og de fleste enheter ser to felt. Patruljebåt, jagerfly og SAM-batteri ser tre, og radarstasjon ser fire. Fjernoptikk gir ett felt til, og to for radarstasjonen.
+
+## Fjell
+
+Naboruter med like høyt fjell tegnes sammen som ett massiv.
+
+| Høyde | Utseende | Bevegelse for landenheter | Fordel for forsvareren |
+|---|---|---|---|
+| 1 | Lavt og grønt | Som skog | 12 prosentpoeng |
+| 2 | Brunt | 1 poeng mer enn høyde 1 | 20 prosentpoeng |
+| 3 | Høyt med snø | Kan ikke passeres | Ingen kan stå der |
+
+- Har enheten for lite bevegelse igjen til høyde 2, trekkes resten fra neste runde.
+- Vei og jernbane kan bygges over høyde 1 og 2 og gir vanlig fart. Prisen er den samme.
+- Høyde 3 stenger for alle landenheter, også artilleri og generaler. Fly passerer fritt.
+- Høye topper står aldri ved kysten, og de stenger aldri av en del av landet. Hold musen over en rute for å se høyden.
+
+## Elver
+
+Elvene går mellom rutene, fra innlandet og ned til kysten.
+
+- Å krysse en elv koster landenheter 1 ekstra bevegelsespoeng. Har enheten for lite igjen, trekkes resten fra neste runde.
+- Landenheter som angriper over en elv, treffer 10 prosentpoeng dårligere. Det gjelder også når de stormer byer. Artilleri, fly og skip påvirkes ikke.
+- Går det vei eller jernbane på begge sider, er det bro der. Kryssingen koster da ikke noe ekstra, men forsvareren beholder fordelen. Broen koster ikke noe i tillegg til veien.
+- Et skrått steg krysser elva bare når den stenger begge veiene rundt hjørnet.
+
+## Jernbane
+
+Velg **Jernbane** i en by og klikk på ruten eller byen den skal gå til, på samme måte som for vei. Jernbane er dobbelt så rask som vei og koster tre ganger så mye:
+
+| | Vei | Jernbane |
+|---|---|---|
+| Pris på slette | 4 | 12 |
+| Pris i skog | 8 | 24 |
+| Pris i fjell | 16 | 48 |
+| Bevegelse per steg | ½ | ¼ |
+| Ruter per runde, artilleri | 2 | 4 |
+| Ruter per runde, infanteri | 4 | 8 |
+| Ruter per runde, panser og generaler | 8 | 16 |
+
+- Jernbane kan legges der det alt går vei. Prisen er den samme, og ruten virker etterpå som begge deler.
+- Farten gjelder mellom to ruter med jernbane. Går den ene ruten bare på vei, gjelder farten for vei. Byer knytter sammen både veier og jernbaner.
+- Fiender kan bruke jernbanen din, og byggingen stopper så lenge en fiende står på neste rute.
+- Datamotstanderne bygger jernbane mellom byer som ligger nær hverandre, når veiene er på plass og byen har minst to industritrinn.
 
 ## Byer og produksjon
 
@@ -162,9 +223,17 @@ Velg **Vei** i byen og klikk på ruten eller byen den skal gå til. Spillet finn
 
 Veien bygges rute for rute, og byen går deretter tilbake til det den bygde før. Byggingen stopper så lenge en fiende står på neste rute. Fiender kan også bruke veiene dine.
 
+### Jernbane
+
+Jernbane bestilles som vei, men er dobbelt så rask og koster tre ganger så mye. Se [Jernbane](#jernbane).
+
 ### Radarstasjon, flyplass og SAM-batteri
 
 Disse bygges i byen, men settes ut på en rute du velger, inntil åtte felt unna på samme landmasse. De kan ikke flyttes, forsvarer seg som infanteri og teller som en enhet i ruten.
+
+### Festning
+
+Festninger settes også ut på en rute, og kan utvides til nivå 3. Se [Festninger](#festninger).
 
 ### Forskning
 
@@ -185,6 +254,7 @@ Byen bruker produksjonen på forskning i stedet for å bygge. Se [Forskning](#fo
 | Radarstasjon | 40 | 2 | 1 | 0 | | Ser fire felt |
 | Flyplass | 50 | 2 | 1 | 0 | Flyvning | Plass til fire jagerfly og bombefly |
 | SAM-batteri | 60 | 2 | 1 | 0 | Luftvernraketter | Skyter på fly innen tre felt |
+| Festning | 80 | 3 | 1 | 0 | | Verner alle enhetene i ruten, kan utvides til nivå 3 |
 
 ### Luft
 
@@ -208,6 +278,21 @@ Byen bruker produksjonen på forskning i stedet for å bygge. Se [Forskning](#fo
 
 En skadd enhet får tilbake to styrke per runde i en by. Andre steder får den tilbake én, hvis den ikke brukte noe av bevegelsen sin runden før.
 
+## Festninger
+
+Velg **Festning** i en by og klikk på en rute, på samme måte som for radarstasjon. Velg Festning på nytt og klikk på en festning du har, for å utvide den.
+
+| Nivå | Pris | Angripere treffer dårligere |
+|---|---|---|
+| 1 | 80 | 12 prosentpoeng |
+| 2 | 110 | 24 prosentpoeng |
+| 3 | 140 | 36 prosentpoeng |
+
+- Vernet gjelder alle enhetene i ruten og kommer i tillegg til skog, fjell, elv og befesting. Sjansen for å treffe blir likevel aldri under 10 %.
+- Festningen har styrke 3 og teller som en enhet i ruten, så det er plass til én enhet til.
+- Artilleri og bombefly kan ta ett nivå per runde. Det siste nivået forsvinner først når festningen slås ut som en enhet.
+- Datamotstanderne bygger festninger ved fronten, men få, og de skyter ned nivåene på dine.
+
 ## Kamp
 
 Kampen går til én av partene er slått ut. I hver omgang treffer enten angriperen eller forsvareren. Spillet viser vinnersjansen før du angriper.
@@ -221,7 +306,9 @@ Angriperens treffsjanse starter på **50 %** og justeres slik:
 | Støtte fra general | +10 når angriperen har det, −10 når forsvareren har det |
 | Forsvareren er befestet | −15 |
 | Forsvareren står i skog | −7 |
-| Forsvareren står i fjell | −12 |
+| Forsvareren står i fjell | −12 på høyde 1, −20 på høyde 2 |
+| Landenhet angriper over en elv | −10 |
+| Festning i ruten | −12 per nivå |
 | Forsvareren er i by | −7, eller −16 med Bunkerteknikk |
 | Forsvarsverk i byen | −8 per nivå |
 | Infanteri eller panser angriper fra skip | −7 |
@@ -286,6 +373,7 @@ Velger du en general, eller en enhet som får støtte, viser en grønn ramme rek
 - Grunnsjansen for treff er 60 % per salve, med de samme justeringene som i vanlig kamp.
 - Målet må være synlig for en av byene eller enhetene dine. La andre speide for artilleriet.
 - Kan i stedet skyte på forsvarsverket i en by. Sjansen for å ødelegge ett nivå er 60 %, og øker med rangen.
+- Kan også skyte ned nivåene på en festning, med samme sjanse.
 - Kan ikke gå til vanlig angrep, innta byer eller treffe fly i lufta.
 
 ## Fly og luftvern
@@ -300,8 +388,9 @@ Fly må være i en egen by når drivstoffet er slutt, ellers styrter de når run
 - industri i en by, ett trinn per treff
 - forsvarsverk i en by, ett nivå per treff
 - kasernen i en by, som går tapt ved ett treff
+- nivåene på en festning, ett per treff
 
-Sjansen for å treffe industri, forsvarsverk eller kaserne er 60 %, og øker med rangen. Garnisonen skyter tilbake. Når bombeflyet angriper, har det bare halv risiko for å bli truffet. Mot jagerfly gjelder vanlige regler begge veier.
+Sjansen for å treffe industri, forsvarsverk, kaserne eller festningsnivå er 60 %, og øker med rangen. Garnisonen skyter tilbake. Når bombeflyet angriper, har det bare halv risiko for å bli truffet. Mot jagerfly gjelder vanlige regler begge veier.
 
 **SAM-batterier** skyter av seg selv på fiendtlige fly som flyr eller angriper innen tre felt. De har tre skudd per runde og treffer med 50 % sjanse. Rangen til batteriet og flyet justerer sjansen. Hvert treff gir én skade. Kjente fiendtlige batterier får en rød ramme på kartet når du har valgt et fly.
 
@@ -366,24 +455,30 @@ Vanskelighetsgraden endrer bare hvor mye byene deres produserer: 75 % på lett, 
 
 ### Filer
 
+Alle filene ligger i `godot/`.
+
 | Fil | Innhold |
 |---|---|
-| `index.html` | Siden, stilene og startskjermen |
-| `motor.js` | Regler og spilltilstand, uten kode for skjerm eller mus |
-| `ki.js` | Datamotstanderne |
-| `skjerm.js` | Tegning av kart, enheter og ikoner som vektorgrafikk, i skjermens egen oppløsning |
-| `spill.js` | Styring, paneler, dialoger og lagring |
-| `test.html` | Regeltest og prøvepartier der bare datamotstandere spiller |
-| `godot/` | Godot-utgaven, med egen README |
-| `.claude/` | Liten lokal testserver og oppsettet for den |
+| `start.cmd` | Starter spillet eller testene |
+| `spill.gd`, `spill.tscn` | Styring, rundegang, lagring og oppsett av vinduet |
+| `motor.gd` | Regler og spilltilstand, uten kode for skjerm eller mus. Tallene for balanse står øverst |
+| `ki.gd` | Datamotstanderne |
+| `figurer.gd` | Fargelegger SVG-figurene og gjør dem til teksturer |
+| `modell/` | Enhetstype, enhet, by og spiller |
+| `skjerm/kart.gd`, `*.gdshader` | Kartet, med terreng og tåke som shadere |
+| `skjerm/fjell.gd` | Slår sammen fjell og tegner dem som massiver |
+| `skjerm/minikart.gd` | Minikartet |
+| `skjerm/panel.gd` | Panelet til høyre |
+| `skjerm/dialog.gd` | Startskjerm, kamprapport, forskning, rikene, hjelp og slutt |
+| `skjerm/stil.gd`, `kantboks.gd` | Farger, skrifter og knapper |
+| `grafikk/` | SVG-figurer, tittelbilde og ikon |
+| `test/` | Regeltest og fasitpartier |
 
-Skriptene lastes i rekkefølgen `motor.js`, `ki.js`, `skjerm.js`, `spill.js`. De tre første gir de globale objektene `Motor`, `KI` og `Skjerm`.
-
-Skriftene hentes fra Google Fonts. Uten nett bruker spillet skrifter som finnes på maskinen, og alt annet virker som før.
+Skriftene er Barlow Condensed og Atkinson Hyperlegible hvis de er installert, ellers Bahnschrift og Verdana.
 
 ### Endre balansen
 
-Nesten alle tallene i dette dokumentet står øverst i `motor.js`:
+Nesten alle tallene i dette dokumentet står øverst i `motor.gd`:
 
 | Konstant | Styrer |
 |---|---|
@@ -391,11 +486,14 @@ Nesten alle tallene i dette dokumentet står øverst i `motor.js`:
 | `TECHS` | Teknologier, priser og krav |
 | `RANKS`, `RANK_HIT` | Grenser og bonus for rang |
 | `DUG`, `GUN` | Befesting og artilleriets treffsjanse |
+| `HILL_HIT`, `HIGH_MV` | Fjell |
+| `RIVER_HIT`, `RIVER_MV` | Elver |
+| `ROAD`, `ROAD_MV`, `RAIL`, `RAIL_MV` | Vei og jernbane |
 | `INDUSTRY`, `IND_GAIN` | Industri |
 | `WALL`, `WALL_HIT`, `WALL_STORM` | Forsvarsverk |
+| `FORTRESS`, `FORTRESS_HIT` | Festninger. Prisen på nivå 1 står også i `TYPES` |
 | `BARRACKS`, `DRILL` | Kaserne |
 | `GENERAL`, `GRADES` | Generaler |
-| `ROAD`, `ROAD_MV` | Vei |
 | `SAM`, `SITE`, `BOMB_HIT`, `BOMB_RISK` | Luftvern, stasjoner og bombing |
 | `SIZES`, `DIFF`, `WIN_SHARE` | Kartstørrelser, vanskelighetsgrad og seierskrav |
 
@@ -403,18 +501,20 @@ Hjelpeteksten i spillet henter de fleste tallene derfra. Denne filen må oppdate
 
 ### Test
 
-Åpne `test.html` i nettleseren. Siden kontrollerer først reglene i oppstilte situasjoner. Deretter spiller den seks partier mellom datamotstandere og kontrollerer tilstanden etter hvert trekk. Feil vises med `FEIL`.
-
-Du kan velge andre partier i adressen:
-
-```
-test.html?partier=11-15&kart=middels&runder=150
-```
-
-### Lokal server
-
-Spillet trenger ingen server. Vil du likevel kjøre det over `http`, starter dette en server på <http://localhost:8137/> i Windows. Den svarer bare på din egen maskin.
+Regeltesten kontrollerer reglene i oppstilte situasjoner og spiller så partier der bare datamotstandere deltar. Tallene er første og siste frø, kart og høyeste antall runder:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .claude/server.ps1
+.\godot\start.cmd --headless res://test/regler.tscn -- 1 3 liten 200
 ```
+
+Fasittesten spiller 16 partier på nytt og sammenligner tilstanden etter hvert trekk med fasiten i `test/spor.txt`. Den viser om en endring påvirker grunnreglene eller motstanderne uten at det var meningen. Tallene er første parti og antall:
+
+```powershell
+.\godot\start.cmd --headless res://test/spor.tscn -- res://test/spor.txt 1 6
+```
+
+Fasiten er laget med den første utgaven av spillet, før fjellhøyder, elver, jernbane og festninger. Testen slår derfor av disse. Endrer du grunnreglene med vilje, vil den vise avvik. Det finnes ikke noe verktøy for å lage en ny fasit.
+
+### Lage en egen .exe
+
+Da må eksportmalene til Godot 4.8 installeres først: **Redigeringsprogram → Håndter eksportmaler**. Velg deretter **Prosjekt → Eksporter → Windows Desktop**. Ta med `*.svg` i filteret for filer som ikke er ressurser, siden figurene leses rett fra SVG-filene. Eksport er ikke prøvd ennå.

@@ -4,7 +4,7 @@ extends Node
 
 const ØNSKER := ["stal", "fly", "masse", "fort", "rekk3", "artilleri", "motor", "bombe", "sam", "rekk4", "radar", "ubat", "hangar"]
 
-var jernbane := true ## Slås av når partiene skal sammenlignes med nettversjonen, som har verken jernbane eller festninger
+var jernbane := true ## Slås av i test/spor, siden fasiten er laget før jernbane og festninger kom
 var festninger := true
 
 var M: Node

@@ -1,5 +1,5 @@
 extends Node
-## Spiller de samme partiene som nettversjonen og sammenligner tilstanden etter hvert trekk med et spor den har laget.
+## Spiller partiene i fasiten på nytt og sammenligner tilstanden etter hvert trekk.
 ## godot --headless --path . res://test/spor.tscn -- res://test/spor.txt [første parti] [antall partier]
 
 func h(s: String) -> int:
@@ -95,7 +95,7 @@ func _ready() -> void:
 
 func parti(o: Dictionary, fasit: PackedStringArray) -> void:
 	for f in ["rivals", "seed"]: o[f] = int(o[f])
-	KI.jernbane = false # nettversjonen har verken jernbane, festninger, elver eller ulike fjellhøyder
+	KI.jernbane = false # fasiten er laget før jernbane, festninger, elver og fjellhøyder kom
 	KI.festninger = false
 	o.elver = false
 	o["høyder"] = false
