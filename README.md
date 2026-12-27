@@ -2,7 +2,7 @@
 
 Emperor er et turbasert 4X-strategispill, inspirert av det klassiske *Empire* fra 80-tallet. Du starter med én by, to infanterienheter og et mørkt kart. Utforsk, innta byer, bygg opp riket og beseire inntil tre datastyrte motstandere.
 
-Spillet er laget i Godot 4.8 og ligger i mappen `godot/`. All tekst i spillet er på norsk.
+Spillet er laget i Godot 4.8. All tekst i spillet er på norsk.
 
 ## Innhold
 
@@ -35,14 +35,14 @@ Du trenger Godot 4.8 (standardutgaven, ikke .NET). Mangler den, kan du installer
 winget install GodotEngine.GodotEngine
 ```
 
-- **Enklest:** Dobbeltklikk `godot/start.cmd`. Den finner Godot som er installert med winget, og importerer prosjektet første gang.
+- **Enklest:** Dobbeltklikk `start.cmd`. Den finner Godot som er installert med winget, og importerer prosjektet første gang.
 - **Fra PowerShell** i denne mappen:
 
 ```powershell
-.\godot\start.cmd
+.\start.cmd
 ```
 
-- **Fra Godot:** Velg **Importer**, pek på `godot/project.godot` og trykk `F5`.
+- **Fra Godot:** Velg **Importer**, pek på `project.godot` og trykk `F5`.
 
 På startskjermen velger du:
 
@@ -455,7 +455,7 @@ Vanskelighetsgraden endrer bare hvor mye byene deres produserer: 75 % på lett, 
 
 ### Filer
 
-Alle filene ligger i `godot/`.
+Prosjektet ligger rett i denne mappen.
 
 | Fil | Innhold |
 |---|---|
@@ -504,13 +504,13 @@ Hjelpeteksten i spillet henter de fleste tallene derfra. Denne filen må oppdate
 Regeltesten kontrollerer reglene i oppstilte situasjoner og spiller så partier der bare datamotstandere deltar. Tallene er første og siste frø, kart og høyeste antall runder:
 
 ```powershell
-.\godot\start.cmd --headless res://test/regler.tscn -- 1 3 liten 200
+.\start.cmd --headless res://test/regler.tscn -- 1 3 liten 200
 ```
 
 Fasittesten spiller 16 partier på nytt og sammenligner tilstanden etter hvert trekk med fasiten i `test/spor.txt`. Den viser om en endring påvirker grunnreglene eller motstanderne uten at det var meningen. Tallene er første parti og antall:
 
 ```powershell
-.\godot\start.cmd --headless res://test/spor.tscn -- res://test/spor.txt 1 6
+.\start.cmd --headless res://test/spor.tscn -- res://test/spor.txt 1 6
 ```
 
 Fasiten er laget med den første utgaven av spillet, før fjellhøyder, elver, jernbane og festninger. Testen slår derfor av disse. Endrer du grunnreglene med vilje, vil den vise avvik. Det finnes ikke noe verktøy for å lage en ny fasit.
