@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Emperor</title>
+<meta name="claude:search" content="A turn-based 4X strategy game in Norwegian, played in the browser against computer opponents. The player explores a dark map, captures cities with infantry and tanks, chooses what each city builds, builds up city industry and defences, lays roads, places radar stations, airfields and surface-to-air batteries, flies bombers, trains stronger troops in barracks, recruits generals who support nearby units, reads a report of the battles in each round, digs in troops, fires artillery at range, promotes experienced units, researches technology and fights on land, at sea and in the air. Detailed illustrated look with a grey 1980s desktop panel. In the tradition of the classic wargame Empire; similar to Civilization or Strategic Conquest.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#15131c;--panel:#d9d5c9;--hi:#f7f4ea;--lo:#8f8a7d;--red:#c92a1e;--blue:#2450c4}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--panel);color:var(--ink);font:16px/1.45 "Atkinson Hyperlegible",Verdana,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 320px;overflow:hidden}
+[hidden]{display:none!important}
+h1,h2,h3,button,.num{font-weight:600;font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+h1{font-size:32px;line-height:1;margin:0}h2{font-size:27px;line-height:1.1;margin:0 0 6px}h3{font-size:21px;margin:14px 0 6px}p{margin:0 0 8px}
+header{grid-column:1/-1;display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:6px 12px;background:var(--blue);color:#fff}
+header .num{font-size:21px}header nav{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px}
+button{font-size:20px;color:var(--ink);background:var(--panel);min-height:44px;padding:4px 12px;border:2px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);outline:2px solid var(--ink);outline-offset:0;cursor:pointer;margin:2px}
+button:hover{background:var(--hi)}button:active,button[aria-pressed=true]{border-color:var(--lo) var(--hi) var(--hi) var(--lo);background:var(--hi)}
+button:focus-visible{outline:3px solid var(--red)}button:disabled{color:#6d685c;cursor:default;background:var(--panel)}
+button.go{background:var(--red);color:#fff;border-color:#f08a7c #7c1209 #7c1209 #f08a7c}button.go:hover{background:#a91f14}
+#map{position:relative;overflow:hidden;background:var(--ink);border:3px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo)}
+#kart{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#zoom{position:absolute;right:8px;top:8px;display:grid}#zoom button{width:44px;padding:0;font-size:22px}
+#info{position:absolute;left:0;bottom:0;max-width:100%;background:var(--ink);color:#fff;padding:5px 12px;font-size:15px}
+#toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--hi);border:2px solid var(--ink);padding:8px 14px;max-width:calc(100% - 130px);width:max-content;text-align:center}
+aside{display:flex;flex-direction:column;min-height:0;border-left:2px solid var(--hi)}
+#mini{display:block;width:100%;border:3px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);cursor:pointer;max-height:215px;object-fit:contain;background:var(--ink)}
+#panel{flex:1;overflow:auto;padding:12px}
+#foot{padding:8px 10px;border-top:2px solid var(--lo);display:grid}
+#foot button{font-size:25px;min-height:52px}
+.head{display:flex;gap:12px;align-items:center;margin-bottom:8px}.head h2{margin:0}
+img{flex:none}
+.bar{height:12px;background:var(--ink);padding:2px;margin:4px 0 8px}.bar i{display:block;height:100%;background:#58b04a}
+.bar.xp i{background:#ffd84a}
+.built{background:var(--ink);color:#fff;padding:6px 10px}.wide{width:calc(100% - 4px)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 0}
+.list{display:grid;gap:4px}
+.list button{display:grid;grid-template-columns:36px 1fr auto;gap:2px 8px;align-items:center;text-align:left;font-size:20px}
+.list small,.card small{font:14px/1.3 "Atkinson Hyperlegible",Verdana,sans-serif}.list small{grid-column:2/-1}
+.log button{display:block;width:100%;border:0;outline:0;margin:0;min-height:32px;padding:4px 6px;text-align:left;font:15px/1.35 "Atkinson Hyperlegible",Verdana,sans-serif;background:none;border-bottom:1px solid var(--lo)}
+.log .bad{color:#9c1a10;font-weight:700}.log .good{font-weight:700}
+.log button:focus-visible{outline:2px solid var(--red)}
+dialog{border:3px solid var(--ink);padding:0;background:var(--panel);color:var(--ink);width:min(680px,calc(100vw - 24px));max-height:calc(100% - 24px);overflow:auto;box-shadow:8px 8px 0 #15131c80}
+dialog::backdrop{background:#15131cb0}
+.in{padding:18px 20px}
+#poster{display:block;width:100%;}
+#start h1{font-size:64px;margin-bottom:4px}
+fieldset{border:0;padding:0;margin:10px 0;display:flex;flex-wrap:wrap;align-items:center;gap:2px}legend{float:left;width:110px;font-weight:700;padding:0}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.tech{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px}
+.tech button{text-align:left;display:grid;align-content:start;gap:2px;margin:2px;color:var(--ink)}.tech small{font:14px/1.35 "Atkinson Hyperlegible",Verdana,sans-serif}
+.tech .done{background:#58b04a}.tech .now{background:#fff;border-color:var(--red)}
+.fights{display:grid;gap:4px}.fights>button{display:grid;grid-template-columns:1fr auto 1fr;gap:4px 10px;align-items:center;text-align:left;border-left:8px solid var(--lo)}.fights>.good{border-left-color:#2f8a45}.fights>.bad{border-left-color:var(--red)}
+.fights>button>b{font-weight:400}.fights small{display:block;font:14px/1.3 "Atkinson Hyperlegible",Verdana,sans-serif}.fights>button>small{grid-column:1/-1}.side{display:flex;gap:8px;align-items:center}.side i{width:30px;text-align:center;font-style:normal}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:5px 8px 5px 0;border-bottom:1px solid var(--lo)}
+kbd{font:700 14px "Courier New",monospace;background:var(--hi);border:1px solid var(--ink);padding:1px 5px}
+@media(max-width:760px){
+ body{grid-template:auto minmax(0,1fr) minmax(0,44%)/minmax(0,1fr)}
+ header{gap:2px 12px;padding:4px 8px}header h1{display:none}header .num{font-size:16px}header nav{gap:2px;margin:0}header button{font-size:18px;padding:2px 5px}
+ aside{border-left:0}#mini,.d{display:none}#panel{padding:8px 12px}#start h1{font-size:40px}legend{width:100%}
+}
+</style>
+</head>
+<body>
+<header>
+ <h1>Emperor</h1><span class="num" id="h1"></span><span class="num" id="h2"></span><span class="num" id="h3"></span>
+ <nav><button id="b-tech">Forskning</button><button id="b-stat">Rikene</button><button id="b-help">Hjelp</button><button id="b-new">Nytt</button><button id="b-full" aria-pressed="false">Fullskjerm</button></nav>
+</header>
+<main id="map"><canvas id="kart" tabindex="0" aria-label="Kart"></canvas>
+ <div id="zoom"><button id="z-in" aria-label="Zoom inn">+</button><button id="z-out" aria-label="Zoom ut">−</button></div>
+ <div id="toast" role="status" hidden></div><div id="info"></div></main>
+<aside><canvas id="mini" aria-label="Minikart"></canvas><div id="panel"></div><div id="foot"><button class="go" id="b-end">Avslutt runde</button></div></aside>
+
+<dialog id="start"><canvas id="poster" aria-hidden="true"></canvas><div class="in">
+ <h1>Emperor</h1><p>Én by, to infanterienheter og et mørkt kart. Utforsk, innta byer, bygg flåten og ta verden før de andre gjør det.</p>
+ <div id="valg"></div><div class="row"><button class="go" id="s-new">Start nytt spill</button><button id="s-cont">Fortsett spillet</button></div></div></dialog>
+<dialog id="dlg"><div class="in"><div id="dlg-body"></div><div class="row"><button id="dlg-x">Lukk</button></div></div></dialog>
+
+<script src="motor.js"></script><script src="ki.js"></script><script src="skjerm.js"></script><script src="spill.js"></script>
+</body>
+</html>
