@@ -131,7 +131,7 @@ Den sterkeste enheten forsvarer ruten. **Taper den, går alle enhetene i ruten t
 
 ### Synsfelt
 
-Byer og de fleste enheter ser to felt. Patruljebåt, jagerfly og SAM-batteri ser tre, og radarstasjon ser fire. Fjernoptikk gir ett felt til, og to for radarstasjonen.
+Byer og de fleste enheter ser to felt. Patruljebåt, jagerfly og SAM-batteri ser tre, radarstasjon fire og overvåkingsfly seks. Fjernoptikk gir ett felt til, og to for radarstasjonen.
 
 ## Fjell
 
@@ -252,7 +252,7 @@ Byen bruker produksjonen på forskning i stedet for å bygge. Se [Forskning](#fo
 | Artilleri | 40 | 1 | 1 | 1 | | Skyter på avstand uten å bli truffet tilbake |
 | General | 60 | 2 | 1 | 4 | Kaserne i byen | Støtter enheter i nærheten, kan ikke angripe |
 | Radarstasjon | 40 | 2 | 1 | 0 | | Ser fire felt |
-| Flyplass | 50 | 2 | 1 | 0 | Flyvning | Plass til fire jagerfly og bombefly |
+| Flyplass | 50 | 2 | 1 | 0 | Flyvning | Plass til fire fly |
 | SAM-batteri | 60 | 2 | 1 | 0 | Luftvernraketter | Skyter på fly innen tre felt |
 | Festning | 80 | 3 | 1 | 0 | | Verner alle enhetene i ruten, kan utvides til nivå 3 |
 
@@ -262,6 +262,8 @@ Byen bruker produksjonen på forskning i stedet for å bygge. Se [Forskning](#fo
 |---|---|---|---|---|---|---|
 | Jagerfly | 40 | 2 | 1 | 10 | Flyvning | Drivstoff til 20 felt |
 | Bombefly | 70 | 2 | 1 | 8 | Bombefly | Drivstoff til 20 felt, kan ikke lande på hangarskip |
+| Torpedobomber | 70 | 2 | 6 mot skip | 8 | Flytorpedoer | Drivstoff til 20 felt, angriper bare skip til havs |
+| Overvåkingsfly | 60 | 2 | – | 10 | Langdistansefly | Ser seks felt, inntil fem runder i luften, kan ikke lande på hangarskip |
 
 ### Sjø
 
@@ -271,7 +273,7 @@ Byen bruker produksjonen på forskning i stedet for å bygge. Se [Forskning](#fo
 | Transport | 50 | 3 | 1 | 4 | | Frakter seks landenheter, kan ikke angripe |
 | Destroyer | 60 | 5 | 1 | 5 | Stålskrog | Oppdager ubåter på to felt, kan angripe land |
 | Ubåt | 60 | 3 | 3 | 4 | Dykkerteknikk | Skjult til fienden er nær, angriper bare skip til havs |
-| Hangarskip | 100 | 8 | 1 | 4 | Hangarskip | Frakter seks jagerfly, angriper bare til havs |
+| Hangarskip | 100 | 8 | 1 | 4 | Hangarskip | Frakter seks jagerfly og torpedobombere, angriper bare til havs |
 | Slagskip | 140 | 12 | 2 | 4 | Skipskanoner | Kan bombardere enheter på land |
 
 ### Reparasjon
@@ -315,7 +317,7 @@ Angriperens treffsjanse starter på **50 %** og justeres slik:
 
 Treffsjansen er alltid mellom 10 og 90 %. På slette vinner panser omtrent 82 % av angrepene mot infanteri.
 
-Infanteri og panser bruker opp bevegelsen når de angriper. Andre enheter bruker to felt og kan angripe igjen hvis de har mer bevegelse, bortsett fra bombefly. Vinneren blir stående der den er.
+Infanteri og panser bruker opp bevegelsen når de angriper. Andre enheter bruker to felt og kan angripe igjen hvis de har mer bevegelse, bortsett fra bombefly og torpedobombere. Vinneren blir stående der den er.
 
 ### Innta byer
 
@@ -378,7 +380,7 @@ Velger du en general, eller en enhet som får støtte, viser en grønn ramme rek
 
 ## Fly og luftvern
 
-Fly må være i en egen by når drivstoffet er slutt, ellers styrter de når runden avsluttes. De kan også lande på flyplass, og jagerfly kan lande på hangarskip. Drivstoffet fylles ved landing.
+Fly må være i en egen by når drivstoffet er slutt, ellers styrter de når runden avsluttes. De kan også lande på flyplass, og jagerfly og torpedobombere kan lande på hangarskip. Drivstoffet fylles ved landing.
 
 **Flyplassen** har plass til fire fly. Flyene på den teller ikke mot grensen på to enheter i ruten. Den forsvarer seg som infanteri, og **ødelegges den, går flyene på den tapt**.
 
@@ -391,6 +393,10 @@ Fly må være i en egen by når drivstoffet er slutt, ellers styrter de når run
 - nivåene på en festning, ett per treff
 
 Sjansen for å treffe industri, forsvarsverk, kaserne eller festningsnivå er 60 %, og øker med rangen. Garnisonen skyter tilbake. Når bombeflyet angriper, har det bare halv risiko for å bli truffet. Mot jagerfly gjelder vanlige regler begge veier.
+
+**Torpedobombere** angriper skip til havs fra naboruten, én gang per runde. Hvert treff gir 6 i skade, så ett treff senker en destroyer og to senker et slagskip. Når flyet angriper, har det halv risiko for å bli truffet. Uten erfaring og generaler er sjansen for å vinne omtrent 89 % mot destroyer og ubåt, 74 % mot hangarskip og 44 % mot slagskip. Flyet kan ikke angripe noe på land, i byer eller i luften, og må finne en ubåt før det kan angripe den.
+
+**Overvåkingsfly** ser seks felt og er ubevæpnet. Drivstoffet regnes i runder: Flyet kan være i luften i inntil fem runder på rad, uansett hvor langt det flyr. Det må ha landet i en egen by eller på en flyplass før den femte runden avsluttes, ellers styrter det. Etter landing er det klart for fem nye runder. Setter du flyet på vakt, får du beskjed når det må snu for å rekke hjem. Synsfeltet vises med gul ramme når flyet er valgt.
 
 **SAM-batterier** skyter av seg selv på fiendtlige fly som flyr eller angriper innen tre felt. De har tre skudd per runde og treffer med 50 % sjanse. Rangen til batteriet og flyet justerer sjansen. Hvert treff gir én skade. Kjente fiendtlige batterier får en rød ramme på kartet når du har valgt et fly.
 
@@ -417,9 +423,11 @@ Du forsker på én teknologi om gangen. Hver runde får du:
 | Bunkerteknikk | 60 | | Alle byene dine blir vanskeligere å innta |
 | Riflede løp | 80 | | Artilleri skyter tre felt |
 | Dykkerteknikk | 95 | Stålskrog | Ubåter |
+| Langdistansefly | 90 | Flyvning | Overvåkingsfly |
 | Fjernoptikk | 95 | Flyvning | Enheter og byer ser ett felt lenger |
 | Luftvernraketter | 100 | Flyvning | SAM-batterier |
 | Bombefly | 110 | Flyvning | Bombefly |
+| Flytorpedoer | 110 | Flyvning og Stålskrog | Torpedobombere |
 | Masseproduksjon | 130 | Stålskrog | 25 % mer produksjon i alle byer |
 | Hangarskip | 150 | Flyvning og Stålskrog | Hangarskip |
 | Motorisering | 150 | Masseproduksjon | Infanteri går tre felt, panser og generaler seks |
@@ -467,6 +475,7 @@ Prosjektet ligger rett i denne mappen.
 | `modell/` | Enhetstype, enhet, by og spiller |
 | `skjerm/kart.gd`, `*.gdshader` | Kartet, med terreng og tåke som shadere |
 | `skjerm/fjell.gd` | Slår sammen fjell og tegner dem som massiver |
+| `skjerm/elv.gd` og `skjerm/elv.gdshader` | Legger elvene som buktende bånd og gir dem utseende |
 | `skjerm/vei.gd` og `skjerm/vei.gdshader` | Legger vei, jernbane og bruer som myke kurver og gir dem utseende |
 | `skjerm/minikart.gd` | Minikartet |
 | `skjerm/panel.gd` | Panelet til høyre |

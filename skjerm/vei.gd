@@ -15,7 +15,6 @@ var nett: ArrayMesh
 
 var _har_vei: Callable
 var _har_bane: Callable
-var _elvepunkt: Callable
 var _naboer: Array[Dictionary] = [{}, {}] # vei og bane: rute -> { naborute: punktet der de møtes }
 var _punkt := {}
 var _spor_midt := {}
@@ -24,10 +23,9 @@ var _mål := PackedVector2Array()
 var _farger := PackedColorArray()
 
 
-func _init(har_vei: Callable, har_bane: Callable, elvepunkt: Callable) -> void:
+func _init(har_vei: Callable, har_bane: Callable) -> void:
 	_har_vei = har_vei
 	_har_bane = har_bane
-	_elvepunkt = elvepunkt
 	_finn_forbindelser()
 	_legg_punkter()
 	_finn_møter()
@@ -90,9 +88,9 @@ func _finn_møter() -> void:
 		var a := Vector2i(i % Motor.W, i / Motor.W)
 		var d := Vector2i(j % Motor.W, j / Motor.W) - a
 		var m: Vector2
-		if not d.x: m = (_elvepunkt.call(a + Vector2i(0, 1)) + _elvepunkt.call(a + Vector2i(1, 1))) / 2
-		elif not d.y: m = (_elvepunkt.call(a + Vector2i(1, 0)) + _elvepunkt.call(a + Vector2i(1, 1))) / 2
-		else: m = _elv_ved(Vector2i(maxi(a.x, a.x + d.x), maxi(a.y, a.y + d.y)))
+		if not d.x: m = Elvetegner.midt(a + Vector2i(0, 1), a + Vector2i(1, 1))[0]
+		elif not d.y: m = Elvetegner.midt(a + Vector2i(1, 0), a + Vector2i(1, 1))[0]
+		else: m = Elvetegner.ved(Vector2i(maxi(a.x, a.x + d.x), maxi(a.y, a.y + d.y)))
 		over.append([i, j, m])
 	# Bruene skal ligge over elva. Punktene på begge sider flyttes, så kurven fortsatt er myk.
 	for runde in 4: for o: Array in over:
@@ -103,15 +101,6 @@ func _finn_møter() -> void:
 			if not Motor.city[i]: _punkt[i] = _midte(i) + (_punkt[i] + skift - _midte(i)).limit_length(26)
 	for o: Array in over: broer.append(PackedVector2Array([(_punkt[o[0]] + _punkt[o[1]]) / 2, (_punkt[o[1]] - _punkt[o[0]]).normalized()]))
 	for slag in 2: for i: int in _naboer[slag]: for j: int in _naboer[slag][i]: _naboer[slag][i][j] = (_punkt[i] + _punkt[j]) / 2
-
-## Der elva faktisk går forbi et rutehjørne. Den runder hjørnet på innsiden av punktet sitt.
-func _elv_ved(v: Vector2i) -> Vector2:
-	var p: Vector2 = _elvepunkt.call(v)
-	var naboer: Array[Vector2] = []
-	for q: Array in [[Vector2i(-1, -1), 1, Vector2i(0, -1)], [Vector2i(-1, 0), 1, Vector2i(0, 1)], [Vector2i(-1, -1), 2, Vector2i(-1, 0)], [Vector2i(0, -1), 2, Vector2i(1, 0)]]:
-		var t: Vector2i = v + q[0]
-		if Motor.inside(t.x, t.y) and Motor.river[Motor.idx(t.x, t.y)] & q[1]: naboer.append(_elvepunkt.call(v + q[2]))
-	return p * 0.75 + (naboer[0] + naboer[1]) * 0.125 if naboer.size() == 2 else p
 
 ## Kurvene som [fra, styrepunkt, til, blekner i enden]
 func _kurver(slag: int) -> Array[Array]:

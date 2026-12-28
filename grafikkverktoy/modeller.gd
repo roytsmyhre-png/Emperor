@@ -275,6 +275,45 @@ func _bomber() -> void:
 		loft([ell(19, 3, 0.3, 1), ell(16, 3.6, 2, 2), ell(11, 3.4, 0.8, 1.4)], stoff(Color("#25343c"), 0.06, 0.5), true))
 
 
+func _torpedo() -> void:
+	i_gruppe(Vector3(0, 10, 0), 0.62, func() -> void:
+		var m := lakk(Color("#3f4a52"), 0.45)
+		var glass := stoff(Color("#25343c"), 0.06, 0.5)
+		loft([ell(23, 0, 3.2, 3.2), ell(20, 0, 4.4, 4.2), ell(8, 0, 4.8, 4.2), ell(-5, 0.4, 4.1, 3.4), ell(-19, 1.2, 2, 1.6), ell(-28, 1.8, 0.8, 0.5)], m, true)
+		loft([ell(19.9, 0, 4.5, 4.3), ell(17, 0, 4.65, 4.4)], merke(), true)
+		for s in [-1.0, 1.0]:
+			vinge(Vector3(5, -0.6, 0), Vector3(3, 1.4, s * 31), 15, 7.5, 1.6, m)
+			vinge(Vector3(3.9, 0.45, s * 17), Vector3(3.5, 0.75, s * 23), 11.4, 9.8, 1.5, merke())
+			vinge(Vector3(-24, 2, 0), Vector3(-25, 2.2, s * 11.5), 8, 4.5, 0.7, m)
+		loft([PackedVector3Array([Vector3(-18, 2, -0.5), Vector3(-18, 2, 0.5), Vector3(-28, 2, 0.5), Vector3(-28, 2, -0.5)]), PackedVector3Array([Vector3(-24, 11.5, -0.2), Vector3(-24, 11.5, 0.2), Vector3(-29, 11.5, 0.2), Vector3(-29, 11.5, -0.2)])], merke())
+		loft([ell(11, 4, 0.3, 0.8), ell(8, 4.6, 2.6, 2.2), ell(-6, 4.6, 2.5, 2), ell(-10, 4, 0.5, 0.8)], glass, true)
+		for x in [6.0, 2.0, -2.0, -6.0]: rør(2.75, 2.75, 0.5, Vector3(x, 4.5, 0), m, Vector3(0, 0, PI / 2))
+		kule(2, Vector3(-11.5, 4.6, 0), glass)
+		loft([ell(19, -7, 0.5, 0.5), ell(17.5, -7, 1.9, 1.9), ell(-9, -7, 1.9, 1.9), ell(-14, -7, 0.6, 0.6)], stål(Color("#8f9294")), true)
+		loft([ell(19.4, -7, 0.4, 0.4), ell(17.6, -7, 1.95, 1.95), ell(14.5, -7, 2, 2)], merke(), true)
+		propell(Vector3(24.2, 0, 0), 9))
+
+func _recon() -> void:
+	i_gruppe(Vector3(0, 9, 0), 0.62, func() -> void:
+		var m := lakk(Color("#6b7073"), 0.36)
+		var glass := stoff(Color("#25343c"), 0.06, 0.5)
+		loft([ell(31, -0.3, 0.8, 0.8), ell(28.5, 0, 2.8, 2.7), ell(21, 0.2, 3.9, 3.7), ell(-6, 0.4, 3.9, 3.6), ell(-22, 1.6, 2.1, 1.8), ell(-32, 2.6, 0.8, 0.6)], m, true)
+		loft([ell(28, 1.6, 0.3, 1.4), ell(25.5, 2.8, 1.2, 2.3), ell(21, 3.4, 0.6, 1.6)], glass, true)
+		for s in [-1.0, 1.0]:
+			vinge(Vector3(6, 2.2, 0), Vector3(4.5, 3, s * 35), 11, 4.5, 1.4, m)
+			vinge(Vector3(5, 3, s * 27), Vector3(4.8, 3.1, s * 31.5), 6.6, 5.6, 1, merke())
+			vinge(Vector3(-27, 2.8, 0), Vector3(-28, 3.2, s * 12.5), 7.5, 4, 0.7, m)
+			for z in [10.0, 20.0]:
+				var x: float = 9.5 - z * 0.05
+				i_gruppe(Vector3(0, 0, s * z), 0, func() -> void:
+					loft([ell(x + 4, 1.9, 1.5, 1.5), ell(x, 1.9, 1.8, 1.8), ell(x - 9, 2.2, 0.6, 0.7)], stål(Color("#3a3d41")), true)
+					propell(Vector3(x + 4.4, 1.9, 0), 4.6))
+			loft([PackedVector3Array([Vector3(-25, 3, s * 10.5), Vector3(-25, 3, s * 10.5 + 0.6), Vector3(-32, 3, s * 10.5 + 0.6), Vector3(-32, 3, s * 10.5)]), PackedVector3Array([Vector3(-28, 9.5, s * 10.5), Vector3(-28, 9.5, s * 10.5 + 0.4), Vector3(-32.5, 9.5, s * 10.5 + 0.4), Vector3(-32.5, 9.5, s * 10.5)])], merke())
+		for z in [-1.8, 1.8]: stang(Vector3(-6, 3, z), Vector3(-7, 10, z * 0.5), 0.6, m)
+		rør(11, 11, 1.5, Vector3(-7, 10.8, 0), stoff(Color("#2b2f33"), 0.5)) # radarkuppel
+		rør(11, 8.5, 0.8, Vector3(-7, 11.9, 0), stoff(Color("#3b4045"), 0.5))
+		boks(Vector3(21, 0.5, 3), Vector3(-7, 12.2, 0), merke()))
+
 # ---------- Sjø ----------
 func skrog(L: float, B: float, H: float, m: Material, dekk: Material, hekk := 0.75) -> void:
 	var r: Array = []

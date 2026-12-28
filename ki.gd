@@ -2,10 +2,11 @@ extends Node
 ## Datamotstander. Følger samme regler og samme krigståke som spilleren: den bruker bare seen, mem og synlige enheter.
 ## Eneste fordel er produksjonsfaktoren fra vanskelighetsgraden. Lastes som autoload under navnet KI.
 
-const ØNSKER := ["stal", "fly", "masse", "fort", "rekk3", "artilleri", "motor", "bombe", "sam", "rekk4", "radar", "ubat", "hangar"]
+const ØNSKER := ["stal", "fly", "masse", "fort", "rekk3", "artilleri", "motor", "bombe", "torpedo", "sam", "rekk4", "radar", "overvak", "ubat", "hangar"]
 
 var jernbane := true ## Slås av i test/spor, siden fasiten er laget før jernbane og festninger kom
 var festninger := true
+var nye_fly := true ## Torpedobombere og overvåkingsfly
 
 var M: Node
 var p := 0
@@ -29,6 +30,8 @@ func run(spiller: int) -> void:
 	_generaler()
 	_jagerfly()
 	_bombefly()
+	_torpedobombere()
+	_overvåkingsfly()
 	_krigsskip()
 	_transport()
 	_landgang()
@@ -176,7 +179,8 @@ func _produksjon() -> void:
 				want = _pick(c, "battleship")
 				if not want: want = _pick(c, "destroyer")
 			elif r < 0.88:
-				want = _pick(c, "bomber") if M.rnd() < 0.5 else ""
+				want = _nytt_fly(c)
+				if not want: want = _pick(c, "bomber") if M.rnd() < 0.5 else ""
 				if not want: want = _pick(c, "fighter")
 			elif r < 0.93:
 				want = _pick(c, "sub")
@@ -193,6 +197,13 @@ func _produksjon() -> void:
 		M.set_prod(c, want)
 		count[want] = num(want) + 1
 
+## Ett overvåkingsfly til å begynne med, og torpedobombere først og fremst når fienden har skip i sikte
+func _nytt_fly(c: By) -> String:
+	if not nye_fly: return ""
+	if M.can_build(c, "recon") and num("recon") < 1 + cities.size() / 12 and M.rnd() < 0.4: return "recon"
+	var skip := foes().any(func(v: Enhet) -> bool: return v.T.dom == Enhetstype.SEA)
+	return "torpedo" if M.can_build(c, "torpedo") and M.rnd() < (0.6 if skip else 0.15) else ""
+
 ## Stasjoner: SAM tett på byen, radar framskutt, flyplass når flyene er mange nok
 func _stasjon(c: By) -> bool:
 	var n := cities.size()
@@ -200,7 +211,7 @@ func _stasjon(c: By) -> bool:
 	var t := ""
 	if M.can_build(c, "sam") and num("sam") < n / 3.0 and M.rnd() < (0.35 if planes else 0.06): t = "sam"
 	elif num("radar") < n / 5.0 and M.rnd() < 0.1: t = "radar"
-	elif M.can_build(c, "airfield") and num("fighter") + num("bomber") > 1 + 3 * num("airfield") and M.rnd() < 0.25: t = "airfield"
+	elif M.can_build(c, "airfield") and num("fighter") + num("bomber") + num("torpedo") + num("recon") > 1 + 3 * num("airfield") and M.rnd() < 0.25: t = "airfield"
 	elif festninger and c.ind > 0 and M.rnd() < 0.08: # få og dyre: ny ved fronten, eller et nivå til på en som står
 		var gamle := mine("fortress").filter(func(f: Enhet) -> bool: return M.site_ok(c, here(f), "fortress"))
 		if gamle and num("fortress") <= n / 6.0: return M.start_site(c, "fortress", here(gamle[0]))
@@ -365,6 +376,46 @@ func _bombefly() -> void:
 			if path.size() == 1 and plant.call(path[0]) and (not enemy_at(path[0]) or M.rnd() < 0.5):
 				if not M.bomb_city(u, path[0], part.call(path[0])).ok: break
 				continue
+			if not path and h.d: path = M.path_to(u, h.spot.x, h.spot.y)
+			if not path or not M.go(u, path[0]).ok: break
+
+
+## Angriper skip innen rekkevidde og flyr så hjem igjen
+func _torpedobombere() -> void:
+	for u in mine("torpedo"):
+		for k in 14:
+			if not alive(u) or u.mv <= 0: break
+			var h: Dictionary = M.home(u)
+			if not h.spot: break
+			var rekker := floori((u.fuel + 1 - h.d) / 2.0)
+			var path := PackedInt32Array()
+			if not u.bombed and rekker > 0: path = M.flood(u, func(i: int) -> bool: return enemy_at(i) and good(u, i, 0.4), rekker)
+			if not path and h.d: path = M.path_to(u, h.spot.x, h.spot.y)
+			if not path or not M.go(u, path[0]).ok: break
+
+## Utforsker først. Når kartet er kjent, holder flyet øye med fiendens byer, utenfor rekkevidden til luftvernet i dem.
+func _overvåkingsfly() -> void:
+	for u in mine("recon"):
+		var post := func(i: int) -> bool:
+			var q: Vector2i = M.pos(i)
+			var nær := false
+			for c: By in M.cities:
+				if not enemy_city(c): continue
+				var d: int = M.dist(c, q)
+				if d <= M.SAM.range: return false
+				if d <= M.sight(u): nær = true
+			return nær and not M.city[i]
+		for k in 14:
+			if not alive(u) or u.mv <= 0: break
+			var h: Dictionary = M.home(u)
+			if not h.spot: break
+			var path := PackedInt32Array()
+			if M.can_stay(u):
+				var rekker: int = (M.reach(u) - h.d) / 2
+				path = M.flood(u, unseen, rekker)
+				if not path:
+					if post.call(here(u)): break
+					path = M.flood(u, post, rekker)
 			if not path and h.d: path = M.path_to(u, h.spot.x, h.spot.y)
 			if not path or not M.go(u, path[0]).ok: break
 

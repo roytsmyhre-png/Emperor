@@ -23,6 +23,7 @@ var verden := Node2D.new()
 var land_stoff := ShaderMaterial.new()
 var taake_stoff := ShaderMaterial.new()
 var vei_stoff := ShaderMaterial.new()
+var elv_stoff := ShaderMaterial.new()
 var _land := ColorRect.new()
 var _taake := ColorRect.new()
 var _pynt := Node2D.new()
@@ -30,6 +31,7 @@ var _elv := Node2D.new()
 var _vei := Node2D.new()
 var _veidekke := Node2D.new()
 var _rekkverk := Node2D.new()
+var _elvenett: Elvetegner
 var _veinett: Veitegner
 var _veinøkkel := 0
 var _byer := Node2D.new()
@@ -61,6 +63,7 @@ func _init() -> void:
 	_veidekke.draw.connect(_tegn_veidekke)
 	_rekkverk.draw.connect(_tegn_rekkverk)
 	_veidekke.material = vei_stoff
+	_elv.material = elv_stoff
 	_byer.draw.connect(_tegn_byer)
 	_enheter.draw.connect(_tegn_enheter)
 	_merker.draw.connect(_tegn_merker)
@@ -72,7 +75,8 @@ func _ready() -> void:
 	var stoy: Image = (load("res://grafikk/stoy.png") as Texture2D).get_image()
 	stoy.generate_mipmaps()
 	vei_stoff.shader = load("res://skjerm/vei.gdshader")
-	for s: ShaderMaterial in [land_stoff, vei_stoff]: s.set_shader_parameter("stoy", ImageTexture.create_from_image(stoy))
+	elv_stoff.shader = load("res://skjerm/elv.gdshader")
+	for s: ShaderMaterial in [land_stoff, vei_stoff, elv_stoff]: s.set_shader_parameter("stoy", ImageTexture.create_from_image(stoy))
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0, 0.16, 0.32, 0.43, 0.458, 0.475, 0.49, 0.54, 0.585, 0.625, 0.72, 1])
 	g.colors = PackedColorArray(["#10232b", "#132b33", "#18353b", "#254245", "#6d7a74", "#5a5f53", "#51483a", "#857555", "#776c49", "#565634", "#454a2b", "#40462a"].map(func(c: String) -> Color: return Color(c)))
@@ -205,65 +209,10 @@ func _tegn_pynt() -> void:
 		var navn := "skog" if Motor.ter[i] == Motor.SKOG else "kratt"
 		_pynt.draw_texture_rect_region(tavle, Rect2(i % Motor.W * RUTE - 16, i / Motor.W * RUTE - 16, 96, 96), Figurer.celle(navn, int(Figurer.hash2(i, 77) * 24)))
 
-## Retningene fra et rutehjørne til havrutene rundt det
-func _havruter(v: Vector2i) -> Array[Vector2]:
-	var ut: Array[Vector2] = []
-	for q: Vector2i in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]:
-		var t := v + q
-		if not Motor.inside(t.x, t.y) or not Motor.ter[Motor.idx(t.x, t.y)]: ut.append(Vector2(q) + Vector2(0.5, 0.5))
-	return ut
-
-## Punktet elva svinger rundt ved et rutehjørne
-func _elvepunkt(v: Vector2i) -> Vector2:
-	var hav := _havruter(v)
-	if not hav: return Vector2(v) * RUTE + Vector2(Figurer.hash2(v.x * 97 + v.y, 5) - 0.5, Figurer.hash2(v.x * 97 + v.y, 6) - 0.5) * 32
-	var sum := Vector2.ZERO
-	for q in hav: sum += q
-	return Vector2(v) * RUTE + sum.normalized() * [0, 26, 14, 4, 0][hav.size()]
-
-## Elvene bukter seg mellom rutene. Kurvene går fra midten av én kant til midten av den neste, med hjørnet som styrepunkt.
 func _tegn_elv() -> void:
 	if not Motor.klar: return
-	var W := Motor.W
-	var naboer := {} # hjørne -> hjørnene det er elv til
-	var kant := func(a: Vector2i, b: Vector2i) -> void:
-		for q: Array in [[a, b], [b, a]]:
-			if not naboer.has(q[0]): naboer[q[0]] = []
-			naboer[q[0]].append(q[1])
-	for i in W * Motor.H:
-		var h := Vector2i(i % W + 1, i / W + 1)
-		if Motor.river[i] & 1: kant.call(h - Vector2i(0, 1), h)
-		if Motor.river[i] & 2: kant.call(h - Vector2i(1, 0), h)
-	var punkt := {}
-	var kilde := {}
-	var munning := {}
-	for v: Vector2i in naboer:
-		punkt[v] = _elvepunkt(v)
-		munning[v] = _havruter(v).size() > 0
-		kilde[v] = naboer[v].size() == 1 and not munning[v]
-	var linjer: Array[PackedVector2Array] = []
-	var ut: Array[PackedVector2Array] = [] # siste stykke mot havet, som blekner
-	for v: Vector2i in naboer:
-		var l: Array = naboer[v]
-		var p: Vector2 = punkt[v]
-		if munning[v]:
-			for a: Vector2i in l: ut.append(PackedVector2Array([(p + punkt[a]) / 2, p]))
-			continue
-		if l.size() == 1: linjer.append(PackedVector2Array([p, (p + punkt[l[0]]) / 2]))
-		for a in l.size(): for b in range(a + 1, l.size()):
-			var fra: Vector2 = (p + punkt[l[a]]) / 2
-			var til: Vector2 = (p + punkt[l[b]]) / 2
-			var bue := PackedVector2Array()
-			for k in 9: bue.append(fra.bezier_interpolate(fra.lerp(p, 0.667), til.lerp(p, 0.667), til, k / 8.0))
-			linjer.append(bue)
-	for lag: Array in [[17.0, Color("#40381f", 0.45)], [13.5, Color("#4f4731")], [10.5, Color("#152a31")], [7.5, Color("#1b343b")], [2.0, Color("#2c4a51")]]:
-		for l in linjer:
-			_elv.draw_polyline(l, lag[1], lag[0], true)
-			_elv.draw_circle(l[0], lag[0] / 2, lag[1], true, -1, true)
-			_elv.draw_circle(l[-1], lag[0] / 2, lag[1], true, -1, true)
-		for l in ut: _elv.draw_polyline_colors(PackedVector2Array([l[0], l[0].lerp(l[1], 0.35), l[1]]), PackedColorArray([lag[1], lag[1], Color(lag[1], 0)]), lag[0], true)
-	for v: Vector2i in kilde:
-		if kilde[v]: _elv.draw_circle(punkt[v], 3.0, Color("#2c4a51"), true, -1, true)
+	_elvenett = Elvetegner.new()
+	if _elvenett.nett: _elv.draw_mesh(_elvenett.nett, null)
 
 func _har_vei(i: int) -> bool:
 	return Motor.road[i] != 0 if spill.alt else Motor.road_known(Spill.ME, i)
@@ -276,11 +225,11 @@ func _tegn_vei() -> void:
 	var nøkkel := hash([spill.alt, Motor.W, Motor.road, Motor.rail, Motor.river])
 	if not _veinett or nøkkel != _veinøkkel:
 		_veinøkkel = nøkkel
-		_veinett = Veitegner.new(_har_vei, _har_bane, _elvepunkt)
+		_veinett = Veitegner.new(_har_vei, _har_bane)
 	_veidekke.queue_redraw()
 	for b in _veinett.broer: # brokar og dekke under kjørebanen
 		var ut := b[1].orthogonal()
-		for l: Array in [[1.6, 11.5, 17.0, Color(0, 0, 0, 0.3)], [0.0, 11.0, 14.6, Color("#23211d")], [0.0, 10.2, 13.2, Color("#454036")]]:
+		for l: Array in [[1.6, 9.5, 16.6, Color(0, 0, 0, 0.3)], [0.0, 9.0, 14.6, Color("#23211d")], [0.0, 8.3, 13.2, Color("#454036")]]:
 			var m := b[0] + Vector2(l[0], l[0])
 			_vei.draw_line(m - b[1] * l[1], m + b[1] * l[1], l[3], l[2], true)
 
@@ -294,8 +243,8 @@ func _tegn_rekkverk() -> void:
 	for b in _veinett.broer:
 		for s: float in [-6.3, 6.3]:
 			var m := b[0] + b[1].orthogonal() * s
-			_rekkverk.draw_line(m - b[1] * 11, m + b[1] * 11, Color("#1b1916"), 2.4, true)
-			_rekkverk.draw_line(m - b[1] * 10.6, m + b[1] * 10.6, Color("#68624f"), 1.1, true)
+			_rekkverk.draw_line(m - b[1] * 9, m + b[1] * 9, Color("#1b1916"), 2.4, true)
+			_rekkverk.draw_line(m - b[1] * 8.6, m + b[1] * 8.6, Color("#68624f"), 1.1, true)
 
 func _tegn_byer() -> void:
 	if not Motor.klar or laast: return
@@ -421,6 +370,7 @@ func _tegn_merker() -> void:
 		var g: Enhet = (null if u.on else u) if u.t == "general" else Motor.leader(u)
 		if g: _sone(g.x, g.y, Motor.command(g), GRØNN) # dekningen til generalen
 		if u.T.fixed: _sone(u.x, u.y, Motor.SAM.range if u.t == "sam" else Motor.sight(u), GUL)
+		if u.T.rounds: _sone(u.x, u.y, Motor.sight(u), GUL) # synsfeltet
 		if u.T.dom == Enhetstype.AIR:
 			for v in Motor.units:
 				if v.t == "sam" and v.o != Spill.ME and Motor.sees(Spill.ME, v): _sone(v.x, v.y, Motor.SAM.range, RØD)

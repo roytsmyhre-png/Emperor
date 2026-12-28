@@ -614,6 +614,98 @@ func enheter_og_rapport() -> void:
 	ok("jagerfly lander på hangarskip", M.board(jager))
 	rydd([jager, b, skip])
 
+	# Torpedobomber og overvåkingsfly
+	var hav := Vector2i(-1, -1)
+	for i in M.ter.size():
+		if hav.x < 0 and not M.ter[i] and Array(M.nabo[i]).size() == 8 and Array(M.nabo[i]).all(func(j: int) -> bool: return not M.ter[j] and not M.at(j)) and not M.at(i): hav = M.pos(i)
+	var øst := hav + Vector2i(1, 0)
+	var ØI := M.idx(øst.x, øst.y)
+	jeg = M.players[0]
+	for q in ["torpedo", "overvak", "fly", "stal"]: jeg.tech.erase(q)
+	ok("nye fly krever forskning", not M.can_build(c, "torpedo") and not M.can_build(c, "recon") and not M.open(0).has("torpedo") and not M.open(0).has("overvak"))
+	jeg.tech["fly"] = 1
+	ok("langdistansefly krever flyvning", M.open(0).has("overvak") and not M.open(0).has("torpedo"))
+	jeg.tech["stal"] = 1
+	ok("flytorpedoer krever stålskrog også", M.open(0).has("torpedo"))
+	jeg.tech["torpedo"] = 1
+	ok("hvert fly har sin egen forskning", M.can_build(c, "torpedo") and not M.can_build(c, "recon"))
+	jeg.tech["overvak"] = 1
+	ok("overvåkingsfly kan bygges", M.can_build(c, "recon"))
+	for l: Array in [["battleship", 4 / 9.0], ["carrier", 20 / 27.0], ["destroyer", 8 / 9.0]]:
+		var vant := 0
+		for k in 400:
+			a = M.spawn(0, "torpedo", hav)
+			b = M.spawn(1, l[0], øst)
+			if not k: ok("vinnersjanse mot " + l[0], nær(M.odds(a, b, ØI), l[1], 0.001))
+			if M.step(a, øst.x, øst.y).won: vant += 1
+			rydd([a, b])
+		ok("vist sjanse stemmer mot " + l[0], nær(vant / 400.0, l[1], 0.09))
+	a = M.spawn(0, "torpedo", hav)
+	a.hp = 99
+	b = M.spawn(1, "transport", øst)
+	M.look(0)
+	ok("torpedobomberen ser skipet som mål", M.strikes(a).size() == 1)
+	M.step(a, øst.x, øst.y)
+	b = M.spawn(1, "transport", øst)
+	ok("ett torpedoangrep per runde", a.mv > 0 and not M.strikes(a) and not M.step(a, øst.x, øst.y).ok)
+	rydd([a, b])
+	a = M.spawn(0, "torpedo", L)
+	b = M.spawn(1, "army", N)
+	ok("torpedobomber angriper ikke på land", not M.can_hit(a, b, NI) and not M.step(a, N.x, N.y).ok)
+	rydd([a, b])
+	a = M.spawn(0, "fighter", hav)
+	b = M.spawn(1, "torpedo", øst)
+	ok("torpedoskaden gjelder ikke mot fly", nær(M.odds(a, b, ØI), 0.5, 0.001))
+	rydd([a, b])
+	skip = M.spawn(0, "carrier", øst)
+	a = M.spawn(0, "torpedo", hav)
+	b = M.spawn(0, "recon", hav)
+	ok("bare torpedobomberen lander på hangarskip", M.step(a, øst.x, øst.y).ok and a.on == skip.id and M.step(b, øst.x, øst.y).ok and not b.on)
+	rydd([a, b, skip])
+	# Motstanderen angriper skipet og lander igjen
+	KI.M = M
+	KI.p = 1
+	KI.P = M.players[1]
+	var senket := 0
+	for k in 40:
+		skip = M.spawn(1, "carrier", hav + Vector2i(-1, 0))
+		a = M.spawn(1, "torpedo", hav + Vector2i(-1, 0))
+		M.board(a)
+		b = M.spawn(0, "transport", øst)
+		KI._torpedobombere()
+		ok("motstanderens torpedobomber angriper og lander", not M.by_id(a.id) or (a.bombed == 1 and a.on == skip.id and not M.by_id(b.id)))
+		if not M.by_id(b.id): senket += 1
+		rydd([a, b, skip])
+	ok("den senker de fleste transportskip", senket > 25)
+	a = M.spawn(0, "recon", hav)
+	b = M.spawn(1, "transport", øst)
+	ok("overvåkingsfly kan ikke angripe", not M.step(a, øst.x, øst.y).ok)
+	rydd([b])
+	ok("overvåkingsfly ser lenger enn radar", M.sight(a) > M.sight_type("radar", 0))
+	for n in 4:
+		M._finish_turn(0)
+		M.begin_turn(0)
+		ok("fortsatt i luften etter runde %d" % (n + 1), M.by_id(a.id) == a and a.fuel == 4 - n)
+	ok("siste runde varsles", M.dry(a))
+	var kopi := Enhet.fra_ordbok(JSON.parse_string(JSON.stringify(a.til_ordbok())))
+	ok("rundene lagres", kopi.t == "recon" and kopi.fuel == 1)
+	M._finish_turn(0)
+	ok("styrter etter fem runder", not M.by_id(a.id))
+	fp = M.spawn(0, "airfield", N)
+	a = M.spawn(0, "recon", L)
+	a.fuel = 1
+	M.step(a, N.x, N.y)
+	ok("fylles ved landing", a.on == fp.id and a.fuel == 5)
+	M._finish_turn(0)
+	ok("runder på bakken teller ikke", a.fuel == 5)
+	M.step(a, L.x, L.y)
+	ok("å fly bruker ikke av rundene", a.fuel == 5 and a.mv == 8)
+	a.fuel = 1
+	a.ord = "sentry"
+	M.begin_turn(0)
+	ok("vakten avbrytes når flyet må snu", a.ord == "")
+	rydd([a, fp])
+
 	# Reparasjon til styrken fra kasernen
 	a = M.spawn(0, "army", c, 1)
 	a.hp = 1

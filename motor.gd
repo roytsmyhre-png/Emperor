@@ -19,23 +19,27 @@ var TYPES: Dictionary[String, Enhetstype] = {
 	"patrol": Enhetstype.new({ n = "Patruljebåt", cost = 30, hp = 2, mv = 6, dom = SEA, sight = 3, d = "Rask speider til havs." }),
 	"transport": Enhetstype.new({ n = "Transport", cost = 50, hp = 3, mv = 4, dom = SEA, cap = 6, carries = LAND, d = "Frakter 6 landenheter. Kan ikke angripe." }),
 	"fighter": Enhetstype.new({ n = "Jagerfly", cost = 40, hp = 2, mv = 10, dom = AIR, sight = 3, fuel = 20, tech = "fly", d = "Drivstoff til 20 felt. Må lande i egen by, på flyplass eller på hangarskip." }),
-	"bomber": Enhetstype.new({ n = "Bombefly", cost = 70, hp = 2, mv = 8, dom = AIR, fuel = 20, land_only = true, tech = "bombe", d = "Bomber enheter, stasjoner, industri, forsvarsverk og kaserner én gang per runde, med halv risiko for å bli truffet. Må lande i egen by eller på flyplass." }),
+	"bomber": Enhetstype.new({ n = "Bombefly", cost = 70, hp = 2, mv = 8, dom = AIR, fuel = 20, land_only = true, once = true, tech = "bombe", d = "Bomber enheter, stasjoner, industri, forsvarsverk og kaserner én gang per runde, med halv risiko for å bli truffet. Må lande i egen by eller på flyplass." }),
+	"torpedo": Enhetstype.new({ n = "Torpedobomber", cost = 70, hp = 2, mv = 8, dom = AIR, fuel = 20, once = true, sea_dmg = 6, tech = "torpedo", d = "Sterk mot skip til havs, men kan ikke angripe annet. Ett angrep per runde, med halv risiko for å bli truffet. Må lande i egen by, på flyplass eller på hangarskip." }),
+	"recon": Enhetstype.new({ n = "Overvåkingsfly", cost = 60, hp = 2, mv = 10, dom = AIR, sight = 6, fuel = 5, rounds = true, land_only = true, tech = "overvak", d = "Ser seks felt og kan være i luften i inntil fem runder. Ubevæpnet. Må lande i egen by eller på flyplass." }),
 	"radar": Enhetstype.new({ n = "Radarstasjon", cost = 40, hp = 2, sight = 4, fixed = true, d = "Plasseres på kartet. Ser dobbelt så langt som vanlige enheter og forsvarer seg som infanteri." }),
 	"sam": Enhetstype.new({ n = "SAM-batteri", cost = 60, hp = 2, sight = 3, fixed = true, tech = "sam", d = "Plasseres på kartet. Skyter på fiendtlige fly innen tre felt, inntil tre ganger per runde. Forsvarer seg som infanteri." }),
-	"airfield": Enhetstype.new({ n = "Flyplass", cost = 50, hp = 2, fixed = true, cap = 4, carries = AIR, tech = "fly", d = "Plasseres på kartet. Inntil fire jagerfly og bombefly kan lande og fylle drivstoff her. Forsvarer seg som infanteri." }),
+	"airfield": Enhetstype.new({ n = "Flyplass", cost = 50, hp = 2, fixed = true, cap = 4, carries = AIR, tech = "fly", d = "Plasseres på kartet. Inntil fire fly kan lande og fylle drivstoff her. Forsvarer seg som infanteri." }),
 	"fortress": Enhetstype.new({ n = "Festning", cost = 80, hp = 3, fixed = true, d = "Plasseres på kartet og kan utvides til nivå 3. Gjør alle enhetene i ruten vanskeligere å treffe, mer for hvert nivå." }),
 	"destroyer": Enhetstype.new({ n = "Destroyer", cost = 60, hp = 5, mv = 5, dom = SEA, tech = "stal", d = "Allsidig. Oppdager ubåter på to felts avstand." }),
 	"sub": Enhetstype.new({ n = "Ubåt", cost = 60, hp = 3, dmg = 3, mv = 4, dom = SEA, tech = "ubat", d = "Usynlig til den er nær. Treffer hardt, men bare skip." }),
-	"carrier": Enhetstype.new({ n = "Hangarskip", cost = 100, hp = 8, mv = 4, dom = SEA, cap = 6, carries = AIR, tech = "hangar", d = "Flytende flyplass for 6 jagerfly." }),
+	"carrier": Enhetstype.new({ n = "Hangarskip", cost = 100, hp = 8, mv = 4, dom = SEA, cap = 6, carries = AIR, tech = "hangar", d = "Flytende flyplass for 6 jagerfly og torpedobombere." }),
 	"battleship": Enhetstype.new({ n = "Slagskip", cost = 140, hp = 12, dmg = 2, mv = 4, dom = SEA, tech = "artilleri", d = "Hersker til havs og bombarderer kysten." }),
 }
 
-const TECHS := {
+var TECHS := {
 	"fly": { n = "Flyvning", cost = 45, req = [], d = "Åpner for jagerfly og flyplasser." },
 	"stal": { n = "Stålskrog", cost = 45, req = [], d = "Åpner for destroyere." },
 	"fort": { n = "Bunkerteknikk", cost = 60, req = [], d = "Alle byene dine blir vanskeligere å innta, med eller uten forsvarsverk." },
 	"ubat": { n = "Dykkerteknikk", cost = 95, req = ["stal"], d = "Åpner for ubåter." },
 	"bombe": { n = "Bombefly", cost = 110, req = ["fly"], d = "Åpner for bombefly." },
+	"torpedo": { n = "Flytorpedoer", cost = 110, req = ["fly", "stal"], d = "Åpner for torpedobombere." },
+	"overvak": { n = "Langdistansefly", cost = 90, req = ["fly"], d = "Åpner for overvåkingsfly." },
 	"sam": { n = "Luftvernraketter", cost = 100, req = ["fly"], d = "Åpner for SAM-batterier." },
 	"radar": { n = "Fjernoptikk", cost = 95, req = ["fly"], d = "Alle enheter og byer ser ett felt lenger." },
 	"masse": { n = "Masseproduksjon", cost = 130, req = ["stal"], d = "Byene produserer 25 % mer." },
@@ -933,7 +937,8 @@ func can_hit(u: Enhet, foe: Enhet, i: int) -> bool:
 	if u.T.troop: return land
 	match u.t:
 		"transport", "artillery", "general": return false # artilleri skyter i stedet, se shoot
-		"sub": return not land and foe.T.dom == SEA
+		"recon": return false
+		"sub", "torpedo": return not land and foe.T.dom == SEA
 		"patrol", "carrier": return not land
 		"bomber": return foe.T.dom != AIR or city[i] != null # bare fly som står på bakken
 	return true
@@ -966,9 +971,13 @@ func hit_chance(u: Enhet, foe: Enhet, i: int, view := SELV) -> float:
 	if f and f.o == foe.o: p -= FORTRESS_HIT * f.lvl
 	return minf(0.9, maxf(0.1, p))
 
-## Bombefly som angriper, blir bare truffet av annethvert treff. Mot jagerfly gjelder vanlige regler.
+## Skade per treff når u angriper foe
+func damage(u: Enhet, foe: Enhet) -> int:
+	return u.T.sea_dmg if u.T.sea_dmg and foe.T.dom == SEA else u.T.dmg
+
+## Bombefly og torpedobombere som angriper, blir bare truffet av annethvert treff. Mot jagerfly gjelder vanlige regler.
 func _risk(u: Enhet, foe: Enhet) -> float:
-	return BOMB_RISK if u.t == "bomber" and foe.t != "fighter" else 1.0
+	return BOMB_RISK if u.T.once and foe.t != "fighter" else 1.0
 
 ## Sjansen for at u vinner over foe
 func odds(u: Enhet, foe: Enhet, i: int) -> float:
@@ -982,7 +991,7 @@ func odds(u: Enhet, foe: Enhet, i: int) -> float:
 		if a:
 			var tap := a - foe.T.dmg
 			for b in range(1, foe.hp + 1):
-				rad[b] = (p * rad[maxi(0, b - u.T.dmg)] + q * (f[tap][b] if tap > 0 else 0.0)) / (p + q)
+				rad[b] = (p * rad[maxi(0, b - damage(u, foe))] + q * (f[tap][b] if tap > 0 else 0.0)) / (p + q)
 		f.append(rad)
 	return f[u.hp][foe.hp]
 
@@ -1153,10 +1162,10 @@ func can_bomb(u: Enhet, i: int, what: String) -> bool:
 	var c: By = city[i]
 	return u.t == "bomber" and c != null and c.owner >= 0 and c.owner != u.o and c.get(PARTS[what].k) > 0 and look(u.o)[i]
 
-## Mål et bombefly kan ramme fra der det er: enheter, industri, forsvarsverk og kaserner på nabofeltene
+## Mål et bombefly eller en torpedobomber kan ramme fra der flyet er: enheter, industri, forsvarsverk og kaserner på nabofeltene
 func strikes(u: Enhet) -> Array:
 	var out := []
-	if u.t != "bomber" or u.bombed or u.mv <= 0 or u.fuel <= 0: return out
+	if not u.T.once or u.bombed or u.mv <= 0 or u.fuel <= 0: return out
 	for i in nabo[idx(u.x, u.y)]:
 		var foe := strongest(foes_seen(u.o, i))
 		if foe and can_hit(u, foe, i): out.append({ i = i, foe = foe, chance = odds(u, foe, i) })
@@ -1246,7 +1255,7 @@ func _fight(u: Enhet, foe: Enhet, i: int) -> bool:
 	var B := foe.T.n
 	var r := _risk(u, foe)
 	while u.hp > 0 and foe.hp > 0:
-		if rnd() < p: foe.hp -= u.T.dmg
+		if rnd() < p: foe.hp -= damage(u, foe)
 		elif r == 1 or rnd() < r: u.hp -= foe.T.dmg
 	fx.append({ x = x, y = y, seen = _synlig_for(i) }) # før taperen fjernes, så begge ser kampen
 	var won := u.hp > 0
@@ -1304,11 +1313,11 @@ func step(u: Enhet, x: int, y: int) -> Dictionary:
 		var foe := defender(i)
 		if not can_hit(u, foe, i): return _nei("%s kan ikke angripe her." % T.n)
 		if T.dom == AIR and u.fuel <= 0: return _nei("Tom for drivstoff.")
-		if u.bombed: return _nei("Bombene er sluppet for denne runden.")
+		if u.bombed: return _nei("%s er sluppet for denne runden." % ("Torpedoen" if u.t == "torpedo" else "Bombene"))
 		u.mv = 0.0 if T.troop else maxf(0, u.mv - 2)
-		u.fuel = maxi(0, u.fuel - 1)
+		if not T.rounds: u.fuel = maxi(0, u.fuel - 1)
 		_leave(u)
-		if u.t == "bomber": u.bombed = 1
+		if T.once: u.bombed = 1
 		if T.dom == AIR and flak(u): return { ok = true, fight = true, won = false }
 		var won := _fight(u, foe, i)
 		check_end()
@@ -1350,12 +1359,12 @@ func step(u: Enhet, x: int, y: int) -> Dictionary:
 		if c:
 			for v in cargo(u):
 				_place(v, x, y)
-				if v.t == "fighter": v.fuel = v.T.fuel
+				if v.T.fuel: v.fuel = v.T.fuel
 	else:
 		if u.fuel <= 0: return _nei("Tom for drivstoff.")
 		_place(u, x, y)
 		u.mv -= 1
-		u.fuel -= 1
+		if not T.rounds: u.fuel -= 1
 		var s := ship_with_room(i, u.o, T) if not c else null
 		if not c and not s and flak(u): return { ok = true, fight = true, won = false }
 		if s: _place(u, x, y, s.id)
@@ -1475,12 +1484,28 @@ func home(u: Enhet) -> Dictionary:
 			best = s
 	return { spot = best, d = d }
 
+## Felt flyet kan fly før det må ha landet
+func reach(u: Enhet) -> int:
+	return int(maxf(0, u.mv)) + (u.fuel - 1) * max_mv(u) if u.T.rounds else u.fuel
+
+## Om et fly som teller runder, kan ta ett felt til vekk fra landingsplassen og fortsatt rekke hjem de neste rundene
+func can_stay(u: Enhet) -> bool:
+	return home(u).d + 1 <= (u.fuel - 1) * max_mv(u)
+
+## Om flyet styrter når runden avsluttes
+func dry(u: Enhet) -> bool:
+	return u.T.fuel > 0 and not u.on and not city[idx(u.x, u.y)] and u.fuel <= (1 if u.T.rounds else 0)
+
 func explore_path(u: Enhet) -> PackedInt32Array:
 	var seen := players[u.o].seen
 	var ukjent := func(i: int) -> bool: return not seen[i]
 	if not u.T.fuel: return flood(u, ukjent)
 	var h := home(u)
-	if h.d < u.fuel - 1:
+	if u.T.rounds:
+		if can_stay(u):
+			var p := flood(u, ukjent, (reach(u) - h.d) / 2)
+			if p: return p
+	elif h.d < u.fuel - 1:
 		var p := flood(u, ukjent, (u.fuel + h.d) / 2)
 		if p: return p
 	return path_to(u, h.spot.x, h.spot.y) if h.d and h.spot else PackedInt32Array()
@@ -1653,6 +1678,9 @@ func begin_turn(p: int) -> void:
 		if u.t == "sam": u.sh = SAM.shots
 		if u.T.fuel and (u.on or c): u.fuel = u.T.fuel
 		if u.ord == "skip": u.ord = ""
+		if u.ord == "sentry" and u.T.rounds and not u.on and not c and home(u).d > (u.fuel - 1) * max_mv(u):
+			u.ord = ""
+			noter(p, "%s må snu nå for å rekke hjem." % u.T.n, u.x, u.y, "bad")
 		if u.ord == "fort" and not u.dug:
 			u.ord_n -= 1
 			if u.ord_n <= 0: u.dug = 1
@@ -1696,7 +1724,10 @@ func begin_turn(p: int) -> void:
 	look(p)
 
 func _finish_turn(p: int) -> void:
-	for u: Enhet in units.filter(func(v: Enhet) -> bool: return v.o == p and v.T.fuel and not v.on and v.fuel <= 0 and not city[idx(v.x, v.y)]):
+	var tomme := units.filter(func(v: Enhet) -> bool: return v.o == p and dry(v))
+	for u in units:
+		if u.o == p and u.T.rounds and not u.on and not city[idx(u.x, u.y)]: u.fuel -= 1
+	for u: Enhet in tomme:
 		noter(p, "%s styrtet uten drivstoff." % u.T.n, u.x, u.y, "bad")
 		kill(u)
 

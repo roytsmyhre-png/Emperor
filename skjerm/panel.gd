@@ -72,7 +72,12 @@ func _enhet(u: Enhet) -> void:
 	if u.mv < 0: l += ". Krevende terreng tar %s av neste runde" % Spill.tall(-u.mv)
 	if u.t == "sam": l = "Skudd igjen denne runden: %d av %d. Rekkevidde %d felt" % [u.sh, M.SAM.shots, M.SAM.range]
 	elif u.T.fixed: l = "Ser %d felt" % M.sight(u)
-	if u.T.fuel: l += ", drivstoff %d av %d" % [u.fuel, u.T.fuel]
+	if u.T.rounds:
+		if u.on or her: l += ", klar for %d runder i luften" % u.T.fuel
+		elif u.fuel > 1: l += ". Kan være i luften i %d runder, medregnet denne" % u.fuel
+		else: l += ". Må lande før runden avsluttes"
+		l += ". Ser %d felt" % M.sight(u)
+	elif u.T.fuel: l += ", drivstoff %d av %d" % [u.fuel, u.T.fuel]
 	if u.T.cap: l += ", %s %d av %d" % ["fly" if u.T.fixed else "last", u.hold.size(), u.T.cap]
 	if u.ord == "goto": l += ". Har marsjordre"
 	legg(Stil.tekst(l))
@@ -82,7 +87,7 @@ func _enhet(u: Enhet) -> void:
 	_erfaring(u)
 	if u.dug: legg(Stil.melding("Befestet. Stillingen gjelder til enheten flytter eller angriper."))
 	elif u.ord == "fort": legg(Stil.melding("Befester seg, klar %s." % ("om to runder" if u.ord_n > 1 else "neste runde")))
-	if u.t == "bomber": _bombemål(u)
+	if u.T.once: _bombemål(u)
 	elif u.t == "artillery" and not u.on: _skuddmål(u)
 	if not u.T.fixed:
 		var g := GridContainer.new()
@@ -130,9 +135,11 @@ func _målinfo(foe: Enhet, i: int) -> String:
 	return ", ".join(["Styrke %d/%d" % [foe.hp, Motor.max_hp(foe)], s.befesting(foe).to_lower(), "i " + c.name if c else ""].filter(func(q: String) -> bool: return q != ""))
 
 func _bombemål(u: Enhet) -> void:
-	legg(Stil.undertittel("Bombemål"))
+	var torpedo := u.t == "torpedo"
+	legg(Stil.undertittel("Torpedomål" if torpedo else "Bombemål"))
 	var l := Motor.strikes(u)
-	if u.bombed: legg(Stil.tekst("Bombene er sluppet for denne runden. Fly hjem."))
+	if u.bombed: legg(Stil.tekst("%s er sluppet for denne runden. Fly hjem." % ("Torpedoen" if torpedo else "Bombene")))
+	elif not l and torpedo: legg(Stil.tekst("Fly helt inntil et fiendtlig skip til havs."))
 	elif not l: legg(Stil.tekst("Fly helt inntil en fiende eller en by med industri, forsvarsverk eller kaserne."))
 	else:
 		for t: Dictionary in l:
@@ -144,7 +151,7 @@ func _bombemål(u: Enhet) -> void:
 				var c: By = t.city
 				var nivå := "gir +%d styrke" % Motor.DRILL if t.what == "barracks" else "nivå %d" % c.wall if t.what == "wall" else "trinn %d" % c.ind
 				legg(Stil.linje(Stil.ikon(t.what, c.owner, 32), "Bomb " + Spill.navn(t.what).to_lower(), Spill.pct(t.chance), "%s, %s" % [c.name, nivå], s.bomb.bind(u, t.i, t.what)))
-			else: legg(Stil.linje(Stil.ikon(t.foe.t, t.foe.o, 32), "Bomb " + Motor.low(t.foe.T.n), Spill.pct(t.chance), _målinfo(t.foe, t.i), s.flytt.bind(u, t.i % Motor.W, t.i / Motor.W, true)))
+			else: legg(Stil.linje(Stil.ikon(t.foe.t, t.foe.o, 32), ("Angrip " if torpedo else "Bomb ") + Motor.low(t.foe.T.n), Spill.pct(t.chance), _målinfo(t.foe, t.i), s.flytt.bind(u, t.i % Motor.W, t.i / Motor.W, true)))
 
 func _skuddmål(u: Enhet) -> void:
 	legg(Stil.undertittel("Mål innen %d felt" % Motor.gun_range(u)))

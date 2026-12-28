@@ -649,7 +649,7 @@ func _vis_info(t: String) -> void:
 func avslutt_runde() -> void:
 	if opptatt or not Motor.klar or Motor.over: return
 	var venter_n := mine().filter(ledig).size()
-	var tørre := mine().any(func(u: Enhet) -> bool: return u.T.fuel and not u.on and u.fuel <= 0 and not Motor.city_at(Motor.idx(u.x, u.y)))
+	var tørre := mine().any(Motor.dry)
 	if not _spurt and (venter_n or tørre):
 		_spurt = true
 		toast("Et fly styrter uten drivstoff. Trykk igjen for å avslutte likevel." if tørre else "%d %s venter. Trykk igjen for å avslutte likevel." % [venter_n, "enhet" if venter_n == 1 else "enheter"])
