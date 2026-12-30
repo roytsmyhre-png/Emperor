@@ -115,6 +115,7 @@ func _ready() -> void:
 	await get_tree().process_frame # størrelsen på kartet må være klar før det sentreres
 	if last(): inn()
 	dialog.start()
+	Lyd.marsj()
 
 func _bygg_vindu() -> void:
 	var bak := ColorRect.new()
@@ -149,7 +150,7 @@ func _bygg_vindu() -> void:
 	h.add_child(luft)
 	var knapper := HBoxContainer.new()
 	knapper.add_theme_constant_override("separation", 6)
-	for l: Array in [["Forskning", dialog.forskning], ["Rikene", dialog.rikene], ["Hjelp", dialog.hjelp], ["Nytt", dialog.start]]:
+	for l: Array in [["Forskning", dialog.forskning], ["Rikene", dialog.rikene], ["Hjelp", dialog.hjelp], ["Lyd", dialog.lyd], ["Nytt", dialog.start]]:
 		knapper.add_child(Stil.knapp(l[0], func() -> void: if not opptatt and (Motor.klar or l[0] == "Nytt"): l[1].call()))
 	_b_full = Stil.knapp("Fullskjerm", fullskjerm)
 	knapper.add_child(_b_full)
@@ -297,11 +298,20 @@ func toast(t: String) -> void:
 func effekter() -> void:
 	var l := Motor.fx.filter(func(f: Dictionary) -> bool: return f.seen[ME])
 	Motor.fx.clear()
-	if not l or DisplayServer.accessibility_should_reduce_animation() == 1: return
+	if not l: return
+	var rolig := DisplayServer.accessibility_should_reduce_animation() == 1
 	var ser := Motor.look(ME)
-	for f in l:
+	if l.any(func(f: Dictionary) -> bool: return f.mot == ME and Motor.city[Motor.idx(f.x, f.y)] != null): Lyd.spill("sirene", -8)
+	for k in l.size(): # flere kamper kommer etter hverandre, så de kan skilles fra hverandre
+		var f: Dictionary = l[k]
 		var fra = f.get("from")
-		kart.ny_smell(f, fra if fra != null and ser[Motor.idx(fra.x, fra.y)] else null)
+		var start := minf(k, 7) * 0.4
+		var treff := 0.05
+		if k < 8: treff = Lyd.kamp(f, kart.skjermpunkt(f.x, f.y), start)
+		if not rolig: kart.ny_smell(f, fra if fra != null and ser[Motor.idx(fra.x, fra.y)] else null, start, treff)
+
+func _flyttlyd(u: Enhet, fra: Vector2i) -> void:
+	if Motor.by_id(u.id) and Vector2i(u.x, u.y) != fra and not Motor.fx: Lyd.flytt(u.t)
 
 func topptall() -> void:
 	var P := Motor.players[ME]
@@ -348,6 +358,7 @@ func hent_enhet(u: Enhet) -> void: ## valgt fra en liste: enheten får nye ordre
 func velg_by(c: By) -> void:
 	by = c
 	bygd = c.done
+	if bygd: Lyd.spill("ferdig", -9)
 	c.done = ""
 	valgt = null
 	vei = {}
@@ -534,15 +545,21 @@ func flytt(u: Enhet, x: int, y: int, sikker := false) -> void:
 			skyt(u, i)
 			return
 	var før := _siste_hendelse()
+	var fra := Vector2i(u.x, u.y)
 	var r := Motor.step(u, x, y)
 	if not r.ok:
 		toast(r.why)
 		return
 	var l := _siste_hendelse()
 	if l and not is_same(l, før): toast(l.text)
+	_flyttlyd(u, fra)
 	var inntatt: By = r.city if r.has("storm") and r.won else null
-	if inntatt: toast("%s er inntatt! Byen bygger infanteri til du velger noe annet." % inntatt.name)
+	if inntatt: _feir(inntatt)
 	_etter(u, inntatt)
+
+func _feir(c: By) -> void:
+	toast("%s er inntatt! Byen bygger infanteri til du velger noe annet." % c.name)
+	Lyd.spill("erobret", -3, null, 1.6)
 
 func _send(u: Enhet, x: int, y: int) -> void:
 	if opptatt or _sikt(u, Motor.idx(x, y)): return
@@ -554,13 +571,15 @@ func _send(u: Enhet, x: int, y: int) -> void:
 	u.ord = "goto"
 	u.ord_x = x
 	u.ord_y = y
+	var fra := Vector2i(u.x, u.y)
 	var hvorfor := Motor.follow(u)
 	var l := _siste_hendelse()
 	if hvorfor: toast(hvorfor)
 	elif l and l.turn == Motor.turn and not Motor.by_id(u.id): toast(l.text)
 	var c := Motor.city_at(Motor.idx(x, y))
 	var inntatt: By = c if byer().size() > antall and c and c.owner == ME else null
-	if inntatt: toast("%s er inntatt! Byen bygger infanteri til du velger noe annet." % c.name)
+	_flyttlyd(u, fra)
+	if inntatt: _feir(c)
 	_etter(u, inntatt)
 
 func utfør(a: String) -> void:
@@ -619,6 +638,7 @@ func utfør(a: String) -> void:
 			if not r.ok: toast(r.why)
 			else:
 				toast("%s holder stillingen." % u.T.n if u.dug else "%s befester seg, klar %s." % [u.T.n, "om to runder" if u.ord_n > 1 else "neste runde"])
+				Lyd.spill("graving", -4)
 				_etter(u)
 		"shoot":
 			var t := Motor.targets(u)
@@ -628,8 +648,10 @@ func utfør(a: String) -> void:
 			else: toast("Ingen mål innen skuddhold." if u.t == "artillery" else "Bare artilleri kan skyte på avstand.")
 		"explore":
 			u.ord = "explore"
+			var fra := Vector2i(u.x, u.y)
 			var w := Motor.follow(u)
 			if w: toast(w)
+			_flyttlyd(u, fra)
 			_etter(u)
 		"load":
 			var n := Motor.load_all(u)
@@ -656,6 +678,7 @@ func avslutt_runde() -> void:
 		return
 	_spurt = false
 	toast("")
+	Lyd.spill("runde", -2)
 	_følg_ordrer()
 	for c in ferdige(): c.done = ""
 	velg(null)
@@ -719,6 +742,7 @@ func _slutt() -> void:
 	_b_slutt.text = "Avslutt runde"
 	lagre()
 	velg(null)
+	Lyd.slutt(Motor.over.winner == ME)
 	dialog.slutt()
 
 
@@ -822,6 +846,13 @@ func _input(e: InputEvent) -> void:
 	var k: Key = e.keycode
 	if k == KEY_F and not e.echo:
 		fullskjerm()
+		get_viewport().set_input_as_handled()
+		return
+	if k == KEY_M and not e.echo:
+		Lyd.dempet = not Lyd.dempet
+		Lyd.lagre()
+		toast("Lyden er av. Trykk M for å slå den på." if Lyd.dempet else "Lyden er på.")
+		if dialog.lyd_åpen(): dialog.lyd()
 		get_viewport().set_input_as_handled()
 		return
 	if dialog.visible:

@@ -18,6 +18,7 @@ config/icon="res://grafikk/ikon.png"
 Motor="*res://motor.gd"
 KI="*res://ki.gd"
 Figurer="*res://figurer.gd"
+Lyd="*res://lyd.gd"
 
 [debug]
 

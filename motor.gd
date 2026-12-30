@@ -1092,7 +1092,7 @@ func shoot_wall(u: Enhet, i: int) -> Dictionary:
 	var won := rnd() < siege_chance(u)
 	var gen := leader(u)
 	u.mv = 0
-	fx.append({ x = c.x, y = c.y, from = Vector2i(u.x, u.y), seen = _synlig_for(i) })
+	fx.append({ x = c.x, y = c.y, from = Vector2i(u.x, u.y), a = u.t, d = "", mot = c.owner if c is By else c.o, seen = _synlig_for(i) })
 	_raze(u, c, what, won)
 	_report(u, c.owner if c is By else c.o, null, c.x, c.y, "a" if won else "d", "Ett nivå av %s ødelagt, %d igjen" % [w.all, c.get(w.k)] if won else "Bommet på %s" % w.all)
 	grant(u, 3 if won else 1)
@@ -1137,7 +1137,7 @@ func shoot(u: Enhet, i: int) -> Dictionary:
 			foe.hp -= u.T.dmg
 	var won := foe.hp <= 0
 	u.mv = 0
-	fx.append({ x = x, y = y, from = Vector2i(u.x, u.y), seen = _synlig_for(i) })
+	fx.append({ x = x, y = y, from = Vector2i(u.x, u.y), a = u.t, d = "", mot = foe.o, seen = _synlig_for(i) })
 	var how := "slo ut" if won else "skadet" if hits else "bommet på"
 	var n := _wipe(i) if won else 0
 	noter(u.o, "%s %s %s.%s" % [u.T.n, how, low(foe.T.n), _also(n)], x, y, "good" if won else "")
@@ -1183,7 +1183,7 @@ func bomb_city(u: Enhet, i: int, what: String) -> Dictionary:
 	u.mv = maxf(0, u.mv - 2)
 	u.fuel -= 1
 	if flak(u): return { ok = true, fight = true, won = false }
-	fx.append({ x = c.x, y = c.y, seen = _synlig_for(i) })
+	fx.append({ x = c.x, y = c.y, a = u.t, d = "", mot = o, seen = _synlig_for(i) })
 	var won := rnd() < bomb_chance(u)
 	var ours := leader(u)
 	_raze(u, c, what, won)
@@ -1216,7 +1216,7 @@ func flak(u: Enhet) -> bool:
 	var i := idx(u.x, u.y)
 	for s: Enhet in units.filter(func(v: Enhet) -> bool: return v.t == "sam" and v.o != u.o and v.sh > 0 and dist(v, u) <= SAM.range):
 		s.sh -= 1
-		fx.append({ x = u.x, y = u.y, from = Vector2i(s.x, s.y), seen = _synlig_for(i) })
+		fx.append({ x = u.x, y = u.y, from = Vector2i(s.x, s.y), a = "sam", d = u.t, mot = u.o, seen = _synlig_for(i) })
 		if rnd() >= minf(0.9, maxf(0.1, SAM.hit + RANK_HIT * (level(s) - level(u)) + lead(s) - lead(u))): continue
 		var ours := leader(s)
 		var theirs := leader(u)
@@ -1257,7 +1257,7 @@ func _fight(u: Enhet, foe: Enhet, i: int) -> bool:
 	while u.hp > 0 and foe.hp > 0:
 		if rnd() < p: foe.hp -= damage(u, foe)
 		elif r == 1 or rnd() < r: u.hp -= foe.T.dmg
-	fx.append({ x = x, y = y, seen = _synlig_for(i) }) # før taperen fjernes, så begge ser kampen
+	fx.append({ x = x, y = y, a = u.t, d = foe.t, mot = foe.o, seen = _synlig_for(i) }) # før taperen fjernes, så begge ser kampen
 	var won := u.hp > 0
 	var n := _wipe(i) if won else 1 + u.hold.size()
 	if not won: kill(u)
@@ -1275,7 +1275,7 @@ func _storm(u: Enhet, c: By) -> bool:
 	var old := c.owner
 	var gen := leader(u)
 	var ok := rnd() < storm_chance(c, u)
-	fx.append({ x = c.x, y = c.y, seen = _synlig_for(idx(c.x, c.y)) })
+	fx.append({ x = c.x, y = c.y, a = u.t, d = "", mot = old, storm = true, seen = _synlig_for(idx(c.x, c.y)) })
 	var o := u.o
 	_report(u, old, null, c.x, c.y, "a" if ok else "d", "%s falt" % c.name if ok else "Stormingen mislyktes")
 	if ok: # enheten overlever og går inn som garnison
@@ -1728,6 +1728,7 @@ func _finish_turn(p: int) -> void:
 	for u in units:
 		if u.o == p and u.T.rounds and not u.on and not city[idx(u.x, u.y)]: u.fuel -= 1
 	for u: Enhet in tomme:
+		fx.append({ x = u.x, y = u.y, a = "styrt", d = u.t, mot = -1, seen = _synlig_for(idx(u.x, u.y)) })
 		noter(p, "%s styrtet uten drivstoff." % u.T.n, u.x, u.y, "bad")
 		kill(u)
 

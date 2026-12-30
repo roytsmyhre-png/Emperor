@@ -10,6 +10,7 @@ Spillet er laget i Godot 4.8. All tekst i spillet er på norsk.
 - [Mål](#mål)
 - [Slik går en runde](#slik-går-en-runde)
 - [Styring](#styring)
+- [Lyd](#lyd)
 - [Kart og bevegelse](#kart-og-bevegelse)
 - [Fjell](#fjell)
 - [Elver](#elver)
@@ -103,8 +104,15 @@ Dra for å flytte kartet, og rull for å zoome. Klikk i minikartet for å hoppe 
 | `L` | Last om bord |
 | `C` | Sentrer kartet på valgt enhet eller by |
 | `F` | Fullskjerm av og på |
+| `M` | Lyd av og på |
 | `Esc` | Avbryt valg, eller vis oversikten |
 | `Enter` | Avslutt runde |
+
+## Lyd
+
+Kamper høres etter hva som slåss: geværild, panserkanoner, artilleri, skipsartilleri, torpedoer, bomber, luftkamp og luftvern. Lyden kommer fra den siden av skjermen der kampen er, og er svakere når den er utenfor kartutsnittet. Enheter som flytter seg, høres også. Flyalarmen går når en av byene dine blir angrepet.
+
+Krigsmarsjen spilles med en pause på 25 sekunder mellom hver gang, og dempes litt når det er kamp. Styrken på musikk og lydeffekter velges under **Lyd** øverst i vinduet eller på startskjermen, og huskes til neste gang.
 
 ## Kart og bevegelse
 
@@ -472,6 +480,7 @@ Prosjektet ligger rett i denne mappen.
 | `motor.gd` | Regler og spilltilstand, uten kode for skjerm eller mus. Tallene for balanse står øverst |
 | `ki.gd` | Datamotstanderne |
 | `figurer.gd` | Henter figurene fra bildetavlene |
+| `lyd.gd` | Spiller lydeffekter og musikk, og husker lydvalgene |
 | `modell/` | Enhetstype, enhet, by og spiller |
 | `skjerm/kart.gd`, `*.gdshader` | Kartet, med terreng og tåke som shadere |
 | `skjerm/fjell.gd` | Slår sammen fjell og tegner dem som massiver |
@@ -483,6 +492,8 @@ Prosjektet ligger rett i denne mappen.
 | `skjerm/stil.gd`, `kantboks.gd` | Farger, skrifter og knapper |
 | `grafikk/` | Ferdige bilder av figurer, skog og fjell, samt tittelbilde og ikon |
 | `grafikkverktoy/` | Eget lite Godot-prosjekt med 3D-modellene som bildene er laget av |
+| `lyd/` | Ferdige lydeffekter og musikk |
+| `lydverktoy/` | Koden lydene og musikken er laget med |
 | `test/` | Regeltest og fasitpartier |
 
 Skriftene er Barlow Condensed og Atkinson Hyperlegible hvis de er installert, ellers Bahnschrift og Verdana.
@@ -527,6 +538,25 @@ godot --path grafikkverktoy --rendering-method forward_plus -- enheter skog fjel
 ```
 
 Kjør bare de delene du har endret, for eksempel `enheter`. Er ikke `godot` tilgjengelig som kommando, bruker du hele stien til programmet.
+
+### Endre lyden
+
+Alle lyder og all musikk regnes ut av kode. Det er ikke brukt opptak eller lyd fra andre, så det følger ingen lisenser med.
+
+| Fil i `lydverktoy/` | Innhold |
+|---|---|
+| `Lyd.cs` | Byggeklosser: smell, filtre, romklang og lagring |
+| `Effekter.cs` | Lydeffektene, én funksjon per lyd |
+| `Musikk.cs` | Instrumentene, og marsjen og fanfarene som noter |
+| `Lag.cs`, `lag.ps1` | Lager filene og pakker musikken som MP3 |
+
+Lag lydene på nytt etter en endring. Det tar under et halvt minutt og krever bare Windows. Skriv navnet på en lyd for å lage bare den, for eksempel `kanon`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File lydverktoy\lag.ps1
+```
+
+Start så spillet én gang fra Godot, eller kjør `.\start.cmd --headless --import`, så de nye filene tas i bruk.
 
 ### Test
 

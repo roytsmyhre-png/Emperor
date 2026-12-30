@@ -105,6 +105,7 @@ func start() -> void:
 	if Motor.klar:
 		var fortsett := Stil.knapp("Fortsett spillet", lukk)
 		knapper.insert(0 if not Motor.over else 1, fortsett)
+	knapper.append(Stil.knapp("Lyd", lyd.bind(true)))
 	knapper.append(Stil.knapp("Avslutt", s.avslutt))
 	_åpne([Stil.tittel("Emperor", 60), Stil.tekst("Én by, to infanterienheter og et mørkt kart. Utforsk, innta byer, bygg flåten og ta verden før de andre gjør det.", 15), valg], knapper, true, Motor.klar)
 
@@ -219,6 +220,53 @@ func rikene() -> void:
 		Stil.tekst("Du vinner når alle rivaler er knust, eller når du har %d av %d byer." % [ceili(Motor.cities.size() * Motor.WIN_SHARE), Motor.cities.size()])], [_lukkeknapp()])
 
 
+# ---------- Lyd ----------
+var _lydvalg: Control
+
+func lyd_åpen() -> bool:
+	return visible and is_instance_valid(_lydvalg) and _lydvalg.is_inside_tree()
+
+## fra_start gir vei tilbake til startskjermen
+var _fra_start := false
+func lyd(fra_start := _fra_start and lyd_åpen()) -> void:
+	_fra_start = fra_start
+	_lydvalg = VBoxContainer.new()
+	_lydvalg.add_theme_constant_override("separation", 14)
+	for g: Array in [["Musikk", "musikk"], ["Lydeffekter", "effekter"]]:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 14)
+		var t := Stil.tekst(g[0], 15, true)
+		t.custom_minimum_size.x = 120
+		t.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		h.add_child(t)
+		var r := HSlider.new()
+		r.max_value = 1
+		r.step = 0.05
+		r.value = Lyd.get(g[1])
+		r.custom_minimum_size = Vector2(320, 32)
+		r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var tall := Stil.tekst(Spill.pct(r.value), 15)
+		tall.custom_minimum_size.x = 60
+		tall.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		r.value_changed.connect(func(v: float) -> void:
+			Lyd.set(g[1], v)
+			Lyd.bruk()
+			tall.text = Spill.pct(v))
+		r.drag_ended.connect(func(_endret: bool) -> void:
+			Lyd.lagre()
+			if g[1] == "effekter": Lyd.spill("gevaer1"))
+		r.focus_exited.connect(Lyd.lagre) # endret med piltastene
+		h.add_child(r)
+		h.add_child(tall)
+		_lydvalg.add_child(h)
+	var bryter := Stil.knapp("Slå på lyden" if Lyd.dempet else "Slå av lyden", func() -> void:
+		Lyd.dempet = not Lyd.dempet
+		Lyd.lagre()
+		lyd())
+	var tilbake := Stil.knapp("Tilbake", start) if fra_start else _lukkeknapp()
+	_åpne([Stil.tittel("Lyd"), Stil.tekst("Lyden er slått av." if Lyd.dempet else "Valgene huskes til neste gang. Tasten M slår all lyd av og på."), _lydvalg], [tilbake, bryter], false, not fra_start or Motor.klar)
+
+
 # ---------- Hjelp ----------
 func hjelp() -> void:
 	var M := Motor
@@ -259,7 +307,7 @@ func hjelp() -> void:
 	for a: String in avsnitt: l.append(Stil.rik(a))
 	l.append(Stil.undertittel("Styring"))
 	l.append(Stil.rik("Klikk en enhet for å velge den, klikk et felt for å sende den dit. Bruk Gå til eller høyreklikk når målet er en egen by eller enhet. Dra for å flytte kartet, rull for å zoome."))
-	l.append(Stil.rik("[b]Piltaster[/b] og [b]numerisk[/b] flytt, [b]N[/b] neste, [b]G[/b] gå til, [b]U[/b] utforsk, [b]V[/b] vakt, [b]B[/b] befest, [b]S[/b] skyt på beste mål, [b]O[/b] hopp over, [b]L[/b] last, [b]C[/b] sentrer, [b]F[/b] fullskjerm, [b]Esc[/b] oversikt, [b]Enter[/b] avslutt runde"))
+	l.append(Stil.rik("[b]Piltaster[/b] og [b]numerisk[/b] flytt, [b]N[/b] neste, [b]G[/b] gå til, [b]U[/b] utforsk, [b]V[/b] vakt, [b]B[/b] befest, [b]S[/b] skyt på beste mål, [b]O[/b] hopp over, [b]L[/b] last, [b]C[/b] sentrer, [b]F[/b] fullskjerm, [b]M[/b] lyd av og på, [b]Esc[/b] oversikt, [b]Enter[/b] avslutt runde"))
 	l.append(Stil.undertittel("Enheter"))
 	l.append(_tabell(["Enhet", "Pris", "Styrke", "Skade", "Fart"], T.keys().map(func(k: String) -> Array: return [_med_ikon(k, Spill.ME, T[k].n), T[k].cost, T[k].hp, T[k].dmg, T[k].mv])))
 	_åpne(l, [_lukkeknapp()])

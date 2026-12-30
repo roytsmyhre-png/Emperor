@@ -420,13 +420,19 @@ func _enhetsmerker(i: int, us: Array) -> void:
 
 
 # ---------- Eksplosjoner ----------
-func ny_smell(f: Dictionary, fra) -> void:
-	var vent := 0.7 if fra != null else 0.0
-	smell.append({ x = f.x, y = f.y, fra = fra, vent = vent, t = -vent })
+const SMELL := 0.48 # sekunder
+
+## start er sekunder til hendelsen begynner, treff er sekunder fra den begynner til det smeller
+func ny_smell(f: Dictionary, fra, start := 0.0, treff := 0.0) -> void:
+	smell.append({ x = f.x, y = f.y, fra = fra, vent = maxf(0.01, treff) / SMELL, t = -(start + treff) / SMELL })
+
+## Midten av en rute, målt i vinduet
+func skjermpunkt(x: int, y: int) -> Vector2:
+	return get_global_transform() * _p(x + 0.5, y + 0.5)
 
 func _process(dt: float) -> void:
 	if not smell: return
-	for b in smell: b.t += dt / 0.48
+	for b in smell: b.t += dt / SMELL
 	smell = smell.filter(func(b: Dictionary) -> bool: return b.t < 1)
 	_smell.queue_redraw()
 
@@ -439,6 +445,7 @@ func _tegn_smell() -> void:
 		var mål := Vector2(b.x + 0.5, b.y + 0.5)
 		if b.t < 0: # granat på vei
 			var k: float = 1 + b.t / b.vent
+			if b.fra == null or k < 0: continue
 			var fra := Vector2(b.fra) + Vector2(0.5, 0.5)
 			var q := fra.lerp(mål, k)
 			var g := _p(q.x, q.y) - Vector2(0, sin(k * PI) * z * 0.7)

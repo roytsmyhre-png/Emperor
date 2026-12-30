@@ -677,6 +677,20 @@ func enheter_og_rapport() -> void:
 		if not M.by_id(b.id): senket += 1
 		rydd([a, b, skip])
 	ok("den senker de fleste transportskip", senket > 25)
+	# Alle kamper har en lyd, og filene finnes
+	for t: String in M.TYPES.keys() + ["sam", "styrt"]:
+		for d: String in M.TYPES.keys() + [""]:
+			var navn: String = Lyd.velg({ a = t, d = d, storm = d == "" })
+			if not Lyd._hent(navn): ok("lyd for %s mot %s: %s" % [t, d, navn], false)
+	for navn: String in Lyd.TREFF.keys() + Lyd.FLYTT.values() + ["skip", "gevaer1", "gevaer2", "storm", "nedslag1", "nedslag2", "luftkamp", "sirene", "ferdig", "graving", "erobret", "runde", "klikk", "krigsmarsj", "seier", "nederlag"]:
+		ok("lydfilen " + navn, Lyd._hent(navn) != null)
+	M.fx.clear()
+	a = M.spawn(0, "torpedo", hav)
+	b = M.spawn(1, "transport", øst)
+	M.step(a, øst.x, øst.y)
+	ok("kampen sier hvem som slåss", M.fx.size() == 1 and M.fx[0].a == "torpedo" and M.fx[0].d == "transport" and M.fx[0].mot == 1)
+	ok("torpedolyd", Lyd.velg(M.fx[0]) == "torpedo")
+	rydd([a, b])
 	a = M.spawn(0, "recon", hav)
 	b = M.spawn(1, "transport", øst)
 	ok("overvåkingsfly kan ikke angripe", not M.step(a, øst.x, øst.y).ok)

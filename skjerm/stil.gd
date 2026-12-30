@@ -143,6 +143,7 @@ static func knapp(s: String, gjør: Callable, variant := "") -> Button:
 	b.text = s
 	b.theme_type_variation = variant
 	b.custom_minimum_size.y = 40
+	b.pressed.connect(Lyd.spill.bind("klikk", -6.0))
 	b.pressed.connect(gjør)
 	return b
 
