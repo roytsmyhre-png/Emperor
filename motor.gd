@@ -6,6 +6,7 @@ const HAV := 0
 const SLETTE := 1
 const SKOG := 2
 const FJELL := 3
+const MYR := 4
 const LAND := Enhetstype.LAND
 const SEA := Enhetstype.SEA
 const AIR := Enhetstype.AIR
@@ -23,13 +24,14 @@ var TYPES: Dictionary[String, Enhetstype] = {
 	"torpedo": Enhetstype.new({ n = "Torpedobomber", cost = 70, hp = 2, mv = 8, dom = AIR, fuel = 20, once = true, sea_dmg = 6, tech = "torpedo", d = "Sterk mot skip til havs, men kan ikke angripe annet. Ett angrep per runde, med halv risiko for å bli truffet. Må lande i egen by, på flyplass eller på hangarskip." }),
 	"recon": Enhetstype.new({ n = "Overvåkingsfly", cost = 60, hp = 2, mv = 10, dom = AIR, sight = 6, fuel = 5, rounds = true, land_only = true, tech = "overvak", d = "Ser seks felt og kan være i luften i inntil fem runder. Ubevæpnet. Må lande i egen by eller på flyplass." }),
 	"radar": Enhetstype.new({ n = "Radarstasjon", cost = 40, hp = 2, sight = 4, fixed = true, d = "Plasseres på kartet. Ser dobbelt så langt som vanlige enheter og forsvarer seg som infanteri." }),
-	"sam": Enhetstype.new({ n = "SAM-batteri", cost = 60, hp = 2, sight = 3, fixed = true, tech = "sam", d = "Plasseres på kartet. Skyter på fiendtlige fly innen tre felt, inntil tre ganger per runde. Forsvarer seg som infanteri." }),
+	"sam": Enhetstype.new({ n = "SAM-batteri", cost = 60, hp = 2, sight = 3, fixed = true, aa = true, tech = "sam", d = "Plasseres på kartet. Skyter på fiendtlige fly innen tre felt, inntil tre ganger per runde. Forsvarer seg som infanteri." }),
 	"airfield": Enhetstype.new({ n = "Flyplass", cost = 50, hp = 2, fixed = true, cap = 4, carries = AIR, tech = "fly", d = "Plasseres på kartet. Inntil fire fly kan lande og fylle drivstoff her. Forsvarer seg som infanteri." }),
 	"fortress": Enhetstype.new({ n = "Festning", cost = 80, hp = 3, fixed = true, d = "Plasseres på kartet og kan utvides til nivå 3. Gjør alle enhetene i ruten vanskeligere å treffe, mer for hvert nivå." }),
-	"destroyer": Enhetstype.new({ n = "Destroyer", cost = 60, hp = 5, mv = 5, dom = SEA, tech = "stal", d = "Allsidig. Oppdager ubåter på to felts avstand." }),
+	"destroyer": Enhetstype.new({ n = "Destroyer", cost = 60, hp = 5, mv = 5, dom = SEA, sonar = true, tech = "stal", d = "Allsidig. Oppdager ubåter på to felts avstand." }),
 	"sub": Enhetstype.new({ n = "Ubåt", cost = 60, hp = 3, dmg = 3, mv = 4, dom = SEA, tech = "ubat", d = "Usynlig til den er nær. Treffer hardt, men bare skip." }),
 	"carrier": Enhetstype.new({ n = "Hangarskip", cost = 100, hp = 8, mv = 4, dom = SEA, cap = 6, carries = AIR, tech = "hangar", d = "Flytende flyplass for 6 jagerfly og torpedobombere." }),
 	"battleship": Enhetstype.new({ n = "Slagskip", cost = 140, hp = 12, dmg = 2, mv = 4, dom = SEA, tech = "artilleri", d = "Hersker til havs og bombarderer kysten." }),
+	"cruiser": Enhetstype.new({ n = "Missilkrysser", cost = 240, hp = 14, dmg = 2, mv = 5, dom = SEA, sight = 3, pow = 0.05, shots = 2, missile = 4, sonar = true, aa = true, tech = "missil", d = "Sterkere enn slagskip. Sender to missiler per runde mot mål på land og sjø inntil fire felt unna, skyter ned fly som et SAM-batteri og oppdager ubåter på to felts avstand." }),
 }
 
 var TECHS := {
@@ -46,6 +48,7 @@ var TECHS := {
 	"motor": { n = "Motorisering", cost = 150, req = ["masse"], d = "Infanteri går tre felt per runde, panser og generaler seks." },
 	"hangar": { n = "Hangarskip", cost = 150, req = ["fly", "stal"], d = "Åpner for hangarskip." },
 	"artilleri": { n = "Skipskanoner", cost = 180, req = ["masse"], d = "Åpner for slagskip." },
+	"missil": { n = "Styrte missiler", cost = 240, req = ["masse", "sam"], d = "Åpner for missilkryssere." },
 	"rekk3": { n = "Riflede løp", cost = 80, req = [], d = "Artilleri skyter tre felt." },
 	"rekk4": { n = "Haubitser", cost = 160, req = ["rekk3"], d = "Artilleri skyter fire felt." },
 }
@@ -84,7 +87,7 @@ const SITE := 8
 const BOMB_HIT := 0.6
 const BOMB_RISK := 0.5
 ## Pris per rute vei, etter terreng. Mellom to ruter med vei koster et steg ROAD_MV i stedet for 1.
-const ROAD := [0, 4, 8, 16]
+const ROAD := [0, 4, 8, 16, 12]
 const ROAD_MV := 0.5
 ## Jernbane koster RAIL ganger så mye som vei på samme rute, og et steg mellom to ruter med jernbane koster RAIL_MV.
 const RAIL := 3
@@ -96,6 +99,11 @@ const HILL_HIT := [0.0, 0.12, 0.2, 0.2]
 ## Elv: ekstra bevegelse for å krysse uten vei eller jernbane, og hvor mye dårligere landenheter treffer når de angriper over den.
 const RIVER_MV := 1
 const RIVER_HIT := 0.1
+## Myr stanser alle landenheter, og den som angriper noen der, treffer BOG_HIT bedre. BOG er andelen av landet som blir myr.
+const BOG_HIT := 0.1
+const BOG := 0.07
+## Skip i by som angripes av landenheter: angriperen treffer hit bedre og gjør dmg i skade per treff, mens skipet ikke gjør mer enn own.
+var PORT := { hit = 0.2, dmg = 3, own = 1 }
 ## Utenfor byer er det plass til STACK enheter i samme rute. Last om bord teller ikke.
 const STACK := 2
 
@@ -112,7 +120,9 @@ const PLAYERS := [
 	{ name = "Den hvite pakt", color = "#dfe7ee", light = "#ffffff" },
 ]
 const SIZES := { "liten": [40, 28], "middels": [56, 36], "stor": [72, 46] }
-const DIFF := { "lett": 0.75, "normal": 1.0, "hard": 1.3 }
+## Produksjonen til motstanderne. På brutal forsker de også raskere og starter med flere enheter.
+const DIFF := { "lett": 0.75, "normal": 1.0, "hard": 1.3, "brutal": 1.7 }
+const BRUTAL := { science = 1.5, units = ["army", "army", "tank"] }
 const WIN_SHARE := 0.7
 
 # ---------- Lagret tilstand ----------
@@ -320,6 +330,38 @@ func _can_block(i: int) -> bool:
 func walkable(i: int) -> bool:
 	return ter[i] > 0 and high[i] < PEAK
 
+## Myr ligger i små flekker på slette og i skog, helst ved elver og kyst, og aldri inntil en by. Egne tilfeldige tall, så resten av kartet blir likt med og uten.
+func _make_bogs() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = rng + 2
+	index_rivers()
+	var fri := {}
+	var antall := 0
+	for i in W * H:
+		if ter[i]: antall += 1
+		if ter[i] == SLETTE or ter[i] == SKOG: fri[i] = true
+	for q in res: fri.erase(idx(q.x, q.y))
+	for c in cities:
+		fri.erase(idx(c.x, c.y))
+		for j in nabo[idx(c.x, c.y)]: fri.erase(j)
+	var igjen := roundi(antall * BOG)
+	for forsøk in 500:
+		if igjen <= 0 or not fri: break
+		var i: int = fri.keys()[r.randi() % fri.size()]
+		var vått := by_river[i] or Array(nabo[i]).any(func(j: int) -> bool: return not ter[j])
+		if not vått and r.randf() < 0.7: continue
+		var kant := [i]
+		for k in r.randi_range(2, 5):
+			if not kant or igjen <= 0: break
+			var j: int = kant.pop_at(r.randi() % kant.size())
+			if not fri.has(j): continue
+			fri.erase(j)
+			ter[j] = MYR
+			igjen -= 1
+			for d in 4:
+				var q := pos(j) + D8[d]
+				if inside(q.x, q.y) and fri.has(idx(q.x, q.y)): kant.append(idx(q.x, q.y))
+
 ## Elver følger kantene mellom rutene, fra innlandet og ned til kysten. De har egne tilfeldige tall, så resten av kartet blir likt med og uten elver.
 func _make_rivers() -> void:
 	var r := RandomNumberGenerator.new()
@@ -475,11 +517,14 @@ func create(valg := {}) -> void:
 			players.append(P)
 		_make_heights(valg.get("høyder", true))
 		if valg.get("elver", true): _make_rivers()
+		if valg.get("myr", true): _make_bogs()
 		index()
 		for p in best.size():
 			best[p].owner = p
 			best[p].size = 3
 			for j in 2: spawn(p, "army", best[p])
+			if diff == "brutal" and not players[p].human:
+				for t: String in BRUTAL.units: spawn(p, t, best[p])
 		for p in players.size(): look(p)
 		break
 	klar = true
@@ -566,6 +611,11 @@ func level(u: Enhet) -> int:
 	for k in RANKS.size():
 		if u.xp >= RANKS[k].xp: n = k
 	return n
+
+## Hva det koster å gå inn i en landrute uten vei, utenom elv og høyde. Myr tar alt.
+func ground(u: Enhet, i: int) -> int:
+	if city[i] or ter[i] <= SLETTE: return 1
+	return max_mv(u) if ter[i] == MYR else rough(u)
 
 func power(u: Enhet) -> float:
 	return RANK_HIT * level(u) + u.T.pow
@@ -762,7 +812,7 @@ func sees(p: int, u: Enhet) -> bool:
 	if not vis[p][u.y * W + u.x]: return false
 	if u.t != "sub" or city[u.y * W + u.x]: return true
 	for w in units:
-		if w.o == p and dist(w, u) <= (2 if w.t == "destroyer" else 1): return true
+		if w.o == p and dist(w, u) <= (2 if w.T.sonar else 1): return true
 	return false
 
 func foes_seen(p: int, i: int) -> Array[Enhet]:
@@ -946,34 +996,51 @@ func can_hit(u: Enhet, foe: Enhet, i: int) -> bool:
 func _worth(u: Enhet) -> float:
 	return u.hp * u.T.dmg * (1 + 4 * power(u)) * (1.5 if u.dug else 1.0)
 
-func strongest(us: Array) -> Enhet:
+## Om foe er et skip i en by og u angriper fra land
+func in_port(u: Enhet, foe: Enhet, i: int) -> bool:
+	return foe.T.dom == SEA and u.T.dom == LAND and city[i] != null
+
+## Den som forsvarer blant us. Mot angriperen u i rute i teller skip i by for det de er verdt der, så garnisonen går foran når den er sterkere.
+func strongest(us: Array, u: Enhet = null, i := -1) -> Enhet:
 	var a: Enhet = null
+	var best := 0.0
 	for b: Enhet in us:
-		if not a or _worth(b) > _worth(a): a = b
+		var w := _worth(b)
+		if u and in_port(u, b, i): w *= float(mini(b.T.dmg, PORT.own)) / b.T.dmg / PORT.dmg / (1 + 4 * PORT.hit)
+		if not a or w > best:
+			a = b
+			best = w
 	return a
 
-func defender(i: int) -> Enhet:
-	return strongest(grid[i])
+func defender(i: int, u: Enhet = null) -> Enhet:
+	return strongest(grid[i], u, i)
 
 ## Med view regnes bare fiendtlige generaler spilleren view kan se. Med SELV er det angriperen, med ALLE regnes alt med, som i selve kampen.
 const SELV := -2
 const ALLE := -1
-func hit_chance(u: Enhet, foe: Enhet, i: int, view := SELV) -> float:
-	var p := (GUN if u.t == "artillery" else 0.5) + power(u) - power(foe) + lead(u) - lead(foe, u.o if view == SELV else view)
+func hit_chance(u: Enhet, foe: Enhet, i: int, view := SELV, shot := false) -> float:
+	var p := (GUN if shot or u.t == "artillery" else 0.5) + power(u) - power(foe) + lead(u) - lead(foe, u.o if view == SELV else view)
 	var c: By = city[i]
 	if foe.dug: p -= DUG
 	if c: p -= (0.16 if has(foe.o, "fort") else 0.07) + WALL_HIT * c.wall
 	elif ter[i] == FJELL: p -= HILL_HIT[high[i]]
 	elif ter[i] == SKOG: p -= 0.07
+	elif ter[i] == MYR: p += BOG_HIT
+	if in_port(u, foe, i): p += PORT.hit
 	if u.T.troop and ter[idx(u.x, u.y)] == HAV: p -= 0.07
 	p -= river_loss(u, i)
 	var f := fort_at(i)
 	if f and f.o == foe.o: p -= FORTRESS_HIT * f.lvl
 	return minf(0.9, maxf(0.1, p))
 
-## Skade per treff når u angriper foe
-func damage(u: Enhet, foe: Enhet) -> int:
+## Skade per treff når u angriper foe i rute i
+func damage(u: Enhet, foe: Enhet, i: int) -> int:
+	if in_port(u, foe, i): return u.T.dmg * PORT.dmg
 	return u.T.sea_dmg if u.T.sea_dmg and foe.T.dom == SEA else u.T.dmg
+
+## Skade per treff når foe forsvarer seg mot u
+func damage_back(u: Enhet, foe: Enhet, i: int) -> int:
+	return mini(foe.T.dmg, PORT.own) if in_port(u, foe, i) else foe.T.dmg
 
 ## Bombefly og torpedobombere som angriper, blir bare truffet av annethvert treff. Mot jagerfly gjelder vanlige regler.
 func _risk(u: Enhet, foe: Enhet) -> float:
@@ -983,15 +1050,17 @@ func _risk(u: Enhet, foe: Enhet) -> float:
 func odds(u: Enhet, foe: Enhet, i: int) -> float:
 	var p := hit_chance(u, foe, i)
 	var q := (1 - p) * _risk(u, foe)
+	var gir := damage(u, foe, i)
+	var tar := damage_back(u, foe, i)
 	var f: Array[PackedFloat64Array] = [] # f[a][b]: a og b er styrken som er igjen
 	for a in u.hp + 1:
 		var rad := PackedFloat64Array()
 		rad.resize(foe.hp + 1)
 		rad[0] = 1.0
 		if a:
-			var tap := a - foe.T.dmg
+			var tap := a - tar
 			for b in range(1, foe.hp + 1):
-				rad[b] = (p * rad[maxi(0, b - damage(u, foe))] + q * (f[tap][b] if tap > 0 else 0.0)) / (p + q)
+				rad[b] = (p * rad[maxi(0, b - gir)] + q * (f[tap][b] if tap > 0 else 0.0)) / (p + q)
 		f.append(rad)
 	return f[u.hp][foe.hp]
 
@@ -1016,20 +1085,25 @@ func _synlig_for(i: int) -> Array:
 	return l
 
 
-# ---------- Artilleri ----------
+# ---------- Artilleri og missiler ----------
 func gun_range(u: Enhet) -> int:
+	if u.T.missile: return u.T.missile
 	return 2 + int(has(u.o, "rekk3")) + int(has(u.o, "rekk4")) if u.t == "artillery" else 0
 
-## Synlig mål på feltet som artilleriet kan ramme nå, ellers null. Fly i lufta kan ikke treffes.
+## Artilleri kan ikke skyte etter å ha flyttet. Missiler sendes én gang per runde, også underveis.
+func can_shoot(u: Enhet) -> bool:
+	if not gun_range(u) or u.on: return false
+	return u.mv > 0 and not u.bombed if u.T.missile else u.mv >= max_mv(u)
+
+## Synlig mål på feltet som artilleri eller missiler kan ramme nå, ellers null. Fly i lufta kan ikke treffes.
 func target(u: Enhet, i: int) -> Enhet:
-	var r := gun_range(u)
-	if not r or u.on or u.mv < max_mv(u) or dist(u, pos(i)) > r: return null
-	return strongest(foes_seen(u.o, i).filter(func(v: Enhet) -> bool: return v.T.dom != AIR or city[i]))
+	if not can_shoot(u) or dist(u, pos(i)) > gun_range(u): return null
+	return strongest(foes_seen(u.o, i).filter(func(v: Enhet) -> bool: return v.T.dom != AIR or city[i]), u, i)
 
 func targets(u: Enhet) -> Array:
 	var out := []
 	var r := gun_range(u)
-	if r and u.mv >= max_mv(u):
+	if can_shoot(u):
 		for y in range(u.y - r, u.y + r + 1):
 			for x in range(u.x - r, u.x + r + 1):
 				if not inside(x, y): continue
@@ -1046,7 +1120,7 @@ func sortert(l: Array, verdi: Callable) -> Array:
 
 ## Sjansen for at én runde med skudd slår ut målet
 func kill_chance(u: Enhet, foe: Enhet, i: int) -> float:
-	return _slaar_ut(hit_chance(u, foe, i), u.T.dmg, u.T.shots, foe.hp)
+	return _slaar_ut(hit_chance(u, foe, i, SELV, true), damage(u, foe, i), u.T.shots, foe.hp)
 
 func _slaar_ut(p: float, dmg: int, n: int, hp: int) -> float:
 	if hp <= 0: return 1.0
@@ -1071,13 +1145,14 @@ func siege_chance(u: Enhet) -> float:
 ## Byen (By) eller festningen (Enhet) artilleriet kan skyte ned et nivå av, ellers null
 func breach(u: Enhet, i: int) -> RefCounted:
 	var c: By = city[i]
-	if not c and gun_range(u) and not u.on and u.mv >= max_mv(u) and dist(u, pos(i)) <= gun_range(u): return _open_fort(u.o, i)
-	if c and gun_range(u) and not u.on and u.mv >= max_mv(u) and dist(u, c) <= gun_range(u) and c.owner >= 0 and c.owner != u.o and c.wall > 0 and look(u.o)[i]: return c
+	if u.t != "artillery" or not can_shoot(u) or dist(u, pos(i)) > gun_range(u): return null
+	if not c: return _open_fort(u.o, i)
+	if c.owner >= 0 and c.owner != u.o and c.wall > 0 and look(u.o)[i]: return c
 	return null
 
 func breaches(u: Enhet) -> Array:
 	var out := []
-	if gun_range(u):
+	if u.t == "artillery":
 		for c in cities:
 			if breach(u, idx(c.x, c.y)): out.append({ i = idx(c.x, c.y), what = "wall", o = c.owner, sted = c.name, lvl = c.wall, chance = siege_chance(u) })
 		for f in units:
@@ -1121,10 +1196,10 @@ func _raze(u: Enhet, c: RefCounted, what: String, won: bool) -> void:
 
 func shoot(u: Enhet, i: int) -> Dictionary:
 	if over: return _nei("Spillet er over.")
-	if u.mv < max_mv(u): return _nei("Artilleriet kan ikke skyte etter å ha flyttet eller skutt.")
+	if not can_shoot(u): return _nei("Missilene er brukt opp for denne runden." if u.T.missile else "Artilleriet kan ikke skyte etter å ha flyttet eller skutt.")
 	var foe := target(u, i)
 	if not foe: return _nei("Ingen mål innen %d felt der." % gun_range(u))
-	var p := hit_chance(u, foe, i, ALLE)
+	var p := hit_chance(u, foe, i, ALLE, true)
 	var ours := leader(u)
 	var theirs := leader(foe)
 	var x := i % W
@@ -1134,14 +1209,18 @@ func shoot(u: Enhet, i: int) -> Dictionary:
 		if foe.hp <= 0: break
 		if rnd() < p:
 			hits += 1
-			foe.hp -= u.T.dmg
+			foe.hp -= damage(u, foe, i)
 	var won := foe.hp <= 0
-	u.mv = 0
-	fx.append({ x = x, y = y, from = Vector2i(u.x, u.y), a = u.t, d = "", mot = foe.o, seen = _synlig_for(i) })
+	var av := "missiler" if u.T.missile else "artilleri"
+	if u.T.missile:
+		u.bombed = 1
+		u.mv = maxf(0, u.mv - 2)
+	else: u.mv = 0
+	fx.append({ x = x, y = y, from = Vector2i(u.x, u.y), a = "missile" if u.T.missile else u.t, d = "", mot = foe.o, seen = _synlig_for(i) })
 	var how := "slo ut" if won else "skadet" if hits else "bommet på"
 	var n := _wipe(i) if won else 0
 	noter(u.o, "%s %s %s.%s" % [u.T.n, how, low(foe.T.n), _also(n)], x, y, "good" if won else "")
-	noter(foe.o, ("%s ble slått ut av artilleri fra %s.%s" % [foe.T.n, players[u.o].name, _also(n)]) if won else ("%s ble beskutt av artilleri fra %s%s." % [foe.T.n, players[u.o].name, " og tok skade" if hits else ""]), x, y, "bad" if won or hits else "")
+	noter(foe.o, ("%s ble slått ut av %s fra %s.%s" % [foe.T.n, av, players[u.o].name, _also(n)]) if won else ("%s ble beskutt av %s fra %s%s." % [foe.T.n, av, players[u.o].name, " og tok skade" if hits else ""]), x, y, "bad" if won or hits else "")
 	_report(u, foe.o, foe, x, y, "a" if hits else "d", "%s slått ut.%s" % [foe.T.n, _also(n)] if won else "%s skadet, styrke %d av %d" % [foe.T.n, foe.hp, max_hp(foe)] if hits else "Bommet")
 	if won: players[u.o].kills += n
 	else: grant(foe, 1)
@@ -1211,10 +1290,10 @@ func bomb_city(u: Enhet, i: int, what: String) -> Dictionary:
 	credit(ours, 3 if won else 1)
 	return { ok = true, fight = true, won = won }
 
-## Fiendtlige SAM-batterier skyter på et fly i lufta. Returnerer true hvis det ble skutt ned.
+## Fiendtlige SAM-batterier og missilkryssere skyter på et fly i lufta. Returnerer true hvis det ble skutt ned.
 func flak(u: Enhet) -> bool:
 	var i := idx(u.x, u.y)
-	for s: Enhet in units.filter(func(v: Enhet) -> bool: return v.t == "sam" and v.o != u.o and v.sh > 0 and dist(v, u) <= SAM.range):
+	for s: Enhet in units.filter(func(v: Enhet) -> bool: return v.T.aa and v.o != u.o and v.sh > 0 and dist(v, u) <= SAM.range):
 		s.sh -= 1
 		fx.append({ x = u.x, y = u.y, from = Vector2i(s.x, s.y), a = "sam", d = u.t, mot = u.o, seen = _synlig_for(i) })
 		if rnd() >= minf(0.9, maxf(0.1, SAM.hit + RANK_HIT * (level(s) - level(u)) + lead(s) - lead(u))): continue
@@ -1222,8 +1301,8 @@ func flak(u: Enhet) -> bool:
 		var theirs := leader(u)
 		u.hp -= 1
 		var dead := u.hp <= 0
-		noter(u.o, "%s ble %s av et SAM-batteri." % [u.T.n, "skutt ned" if dead else "truffet"], u.x, u.y, "bad")
-		noter(s.o, "SAM-batteri %s %s fra %s." % ["skjøt ned" if dead else "traff", low(u.T.n), players[u.o].name], u.x, u.y, "good")
+		noter(u.o, "%s ble %s av %s." % [u.T.n, "skutt ned" if dead else "truffet", "et SAM-batteri" if s.t == "sam" else "en " + low(s.T.n)], u.x, u.y, "bad")
+		noter(s.o, "%s %s %s fra %s." % [s.T.n, "skjøt ned" if dead else "traff", low(u.T.n), players[u.o].name], u.x, u.y, "good")
 		_report(u, s.o, s, u.x, u.y, "d", "Flyet ble skutt ned av luftvern" if dead else "Flyet ble truffet av luftvern, styrke %d av %d" % [u.hp, max_hp(u)])
 		if dead:
 			players[s.o].kills += 1
@@ -1254,9 +1333,11 @@ func _fight(u: Enhet, foe: Enhet, i: int) -> bool:
 	var A := u.T.n
 	var B := foe.T.n
 	var r := _risk(u, foe)
+	var gir := damage(u, foe, i)
+	var tar := damage_back(u, foe, i)
 	while u.hp > 0 and foe.hp > 0:
-		if rnd() < p: foe.hp -= damage(u, foe)
-		elif r == 1 or rnd() < r: u.hp -= foe.T.dmg
+		if rnd() < p: foe.hp -= gir
+		elif r == 1 or rnd() < r: u.hp -= tar
 	fx.append({ x = x, y = y, a = u.t, d = foe.t, mot = foe.o, seen = _synlig_for(i) }) # før taperen fjernes, så begge ser kampen
 	var won := u.hp > 0
 	var n := _wipe(i) if won else 1 + u.hold.size()
@@ -1310,10 +1391,10 @@ func step(u: Enhet, x: int, y: int) -> Dictionary:
 	var c: By = city[i]
 	var t := ter[i]
 	if at(i).any(func(v: Enhet) -> bool: return v.o != u.o):
-		var foe := defender(i)
+		var foe := defender(i, u)
 		if not can_hit(u, foe, i): return _nei("%s kan ikke angripe her." % T.n)
 		if T.dom == AIR and u.fuel <= 0: return _nei("Tom for drivstoff.")
-		if u.bombed: return _nei("%s er sluppet for denne runden." % ("Torpedoen" if u.t == "torpedo" else "Bombene"))
+		if T.once and u.bombed: return _nei("%s er sluppet for denne runden." % ("Torpedoen" if u.t == "torpedo" else "Bombene"))
 		u.mv = 0.0 if T.troop else maxf(0, u.mv - 2)
 		if not T.rounds: u.fuel = maxi(0, u.fuel - 1)
 		_leave(u)
@@ -1344,7 +1425,7 @@ func step(u: Enhet, x: int, y: int) -> Dictionary:
 		var vei := 0.0 if from_sea else _way(idx(u.x, u.y), i)
 		var elv := not from_sea and not vei and crosses(idx(u.x, u.y), i)
 		_place(u, x, y)
-		u.mv = maxf(0, u.mv - vei) if vei else 0.0 if from_sea else maxf(0, u.mv - (rough(u) if t != SLETTE and not c else 1))
+		u.mv = maxf(0, u.mv - vei) if vei else 0.0 if from_sea else maxf(0, u.mv - ground(u, i))
 		if high[i] == 2 and not vei and not from_sea: u.mv -= HIGH_MV
 		if elv: u.mv -= RIVER_MV # det enheten mangler, trekkes fra neste runde
 		var r = res_at[i]
@@ -1408,6 +1489,7 @@ func flood(u: Enhet, want: Callable, maks := 999, force := false, mal := -1) -> 
 	var seen := players[u.o].seen
 	var land := u.T.dom == LAND
 	var slow := rough(u) * 4 if land else 4
+	var bløtt := max_mv(u) * 4 if land else 4
 	var bit := 2 << u.o
 	var buckets: Array[Array] = [[start]]
 	D[start] = 0
@@ -1453,7 +1535,7 @@ func flood(u: Enhet, want: Callable, maks := 999, force := false, mal := -1) -> 
 				if bane and (rail[j] & bit or (city[j] and rail[i] & bit)): e = d + 1
 				elif vei and (road[j] & bit or city[j]): e = d + 2
 				else:
-					if slow > 4 and ter[j] > SLETTE and seen[j]: e = d + slow
+					if slow > 4 and ter[j] > SLETTE and seen[j]: e = d + (bløtt if ter[j] == MYR else slow)
 					if land and high[j] == 2 and seen[j]: e += HIGH_MV * 4
 					if elv and seen[j] and crosses(i, j): e += RIVER_MV * 4
 				if D[j] < 0 or e < D[j]:
@@ -1653,7 +1735,7 @@ func science(p: int) -> int:
 	var n := 2 * res_count(p, "obs")
 	for c in cities:
 		if c.owner == p: n += 1 + (floori(output(c) / 2) if c.prod == "research" else 0)
-	return n
+	return ceili(n * BRUTAL.science) if diff == "brutal" and not players[p].human else n
 
 ## Teknologier spilleren kan forske på nå
 func open(p: int) -> Array:
@@ -1675,7 +1757,7 @@ func begin_turn(p: int) -> void:
 		if u.hp < hel and (c or u.mv >= max_mv(u)): u.hp = mini(hel, u.hp + (2 if c else 1))
 		u.mv = max_mv(u) + minf(0, u.mv)
 		u.bombed = 0
-		if u.t == "sam": u.sh = SAM.shots
+		if u.T.aa: u.sh = SAM.shots
 		if u.T.fuel and (u.on or c): u.fuel = u.T.fuel
 		if u.ord == "skip": u.ord = ""
 		if u.ord == "sentry" and u.T.rounds and not u.on and not c and home(u).d > (u.fuel - 1) * max_mv(u):

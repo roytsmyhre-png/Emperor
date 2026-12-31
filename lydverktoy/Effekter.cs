@@ -20,6 +20,7 @@ public static class Effekter {
 		d["bomber"] = Bomber;
 		d["luftkamp"] = Luftkamp;
 		d["luftvern"] = Luftvern;
+		d["missil"] = Missil;
 		d["styrt"] = Styrt;
 		d["jagerfly"] = () => Lyd.Ferdig(Forbi(41, 4.2, 125, 45, 2.0, new[] { 96.0 }, 1.0), 0.8, 8500, 1.2);
 		d["bombefly"] = () => Lyd.Ferdig(Forbi(42, 5.6, 82, 90, 2.7, new[] { 71.0, 72.3 }, 0.75), 0.8, 5200, 1.7);
@@ -173,6 +174,25 @@ public static class Effekter {
 		Lyd.Legg(ut, Lyd.Smell(r, 0.011, 190, 1.4), 0.8, 1.8);
 		Lyd.Legg(ut, Lyd.Rask(r, 0.8, 60), 0.95, 0.15);
 		return Lyd.Ferdig(Lyd.Ute(ut, 0.7, 2.4, 1.4), 0.88, 8000, 1.6);
+	}
+
+	/// Missilet tennes med et brøl på dekk, farer av gårde og slår ned
+	static double[] Missil() {
+		var r = new Random(29);
+		var ut = Tom(4.2);
+		Lyd.Legg(ut, Lyd.Smell(r, 0.009, 25, 0.9), 0.01, 0.8);
+		var f = new Filter(); var g = Filter.Lav(170); var h = Filter.Hoy(1800);
+		double ujevn = 0;
+		for (int i = 0; i < 1.25 * 44100; i++) {
+			double t = i / 44100.0, n = Lyd.Hvit(r);
+			if (i % 32 == 0) f.Sett(2, 260 + 1250 * Math.Exp(-1.3 * t), 0.5);
+			ujevn += (Lyd.Hvit(r) - ujevn) * 0.03;
+			ut[i + 300] += (f.Kjor(n) * 1.3 + g.Kjor(n) * 2.6 + h.Kjor(n) * 0.12 * Math.Exp(-4 * t)) * (1 + ujevn * 3.5) * Math.Min(1, t * 14) * Math.Exp(-1.7 * t) * Math.Min(1, (1.25 - t) * 6) * 0.9;
+		}
+		Lyd.Legg(ut, Lyd.Smell(r, 0.026, 70, 2.0), 1.0, 1.9);
+		Lyd.Legg(ut, Lyd.Smell(r, 0.012, 110, 1.1), 1.22, 0.8);
+		Lyd.Legg(ut, Lyd.Rask(r, 1.6, 130), 1.15, 0.28);
+		return Lyd.Ferdig(Lyd.Ute(ut, 0.75, 2.8, 1.3), 0.92, 7000, 1.8);
 	}
 
 	static double[] Styrt() {

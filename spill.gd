@@ -39,6 +39,11 @@ var _tråd: Thread
 static func pct(n: float) -> String:
 	return "%d %%" % roundi(n * 100)
 
+## Hva én runde med skudd kan gjøre: sjansen for å slå ut målet, eller største skade når det er for sterkt
+static func skudd(u: Enhet, foe: Enhet, i: int) -> String:
+	var skade := Motor.damage(u, foe, i) * u.T.shots
+	return "slår ut %s" % pct(Motor.kill_chance(u, foe, i)) if skade >= foe.hp else "inntil %d i skade" % skade
+
 static func tall(n: float) -> String:
 	return str(int(n)) if n == floorf(n) else ("%.2f" % n).rstrip("0").replace(".", ",")
 
@@ -645,7 +650,7 @@ func utfør(a: String) -> void:
 			var w := Motor.breaches(u)
 			if t: skyt(u, t[0].i)
 			elif w: beleir(u, w[0].i)
-			else: toast("Ingen mål innen skuddhold." if u.t == "artillery" else "Bare artilleri kan skyte på avstand.")
+			else: toast("Ingen mål innen skuddhold." if u.t == "artillery" else "Missilene er brukt, eller målet er for langt unna." if u.T.missile else "Bare artilleri og missilkryssere kan skyte på avstand.")
 		"explore":
 			u.ord = "explore"
 			var fra := Vector2i(u.x, u.y)
@@ -754,7 +759,7 @@ func beskriv(x: int, y: int) -> String:
 	if not P.seen[i] and not alt: return "Ukjent område"
 	var c := Motor.city_at(i)
 	var u := valgt
-	var ut: Array[String] = [["Hav", "Slette", "Skog", "Fjell"][Motor.ter[i]]]
+	var ut: Array[String] = [["Hav", "Slette", "Skog", "Fjell", "Myr, stanser landenheter. Angripere treffer %d prosentpoeng bedre" % roundi(Motor.BOG_HIT * 100)][Motor.ter[i]]]
 	if Motor.high[i]: ut[0] = "Fjell, høyde %d%s" % [Motor.high[i], ", kan ikke passeres av landenheter" if Motor.high[i] == Motor.PEAK else ""]
 	var mur := 0
 	if c:
@@ -782,11 +787,12 @@ func beskriv(x: int, y: int) -> String:
 		ut.append(", ".join(l) + (", " + Motor.players[us[0].o].name if fremmed else ""))
 		if us.size() > 1 and fremmed: ut.append("Alle %d går tapt hvis forsvareren taper" % us.size())
 		if u and fremmed:
-			var f := Motor.strongest(us)
-			if u.t == "artillery":
-				var m := Motor.target(u, i)
-				ut.append("Sjanse for å slå ut %s" % pct(Motor.kill_chance(u, m, i)) if m else "Ikke innen skuddhold")
-			else: ut.append("Vinnersjanse %s" % pct(Motor.odds(u, f, i)) if Motor.can_hit(u, f, i) else "Kan ikke angripes av denne enheten")
+			var f := Motor.strongest(us, u, i)
+			var m := Motor.target(u, i)
+			if Motor.in_port(u, f, i): ut.append("Skip i by er svake mot landenheter")
+			if m: ut.append("%s: %s" % ["Missiler" if u.T.missile else "Artilleri", skudd(u, m, i)])
+			elif u.t == "artillery": ut.append("Ikke innen skuddhold")
+			if u.t != "artillery": ut.append("Vinnersjanse %s" % pct(Motor.odds(u, f, i)) if Motor.can_hit(u, f, i) else "Kan ikke angripes av denne enheten")
 			return " · ".join(ut)
 	if u and u.T.troop and c and c.owner != ME and P.mem.get(c.id, -1) != ME: ut.append("Sjanse for å innta %s" % pct(Motor.storm_chance(c, u, mur)))
 	return " · ".join(ut)

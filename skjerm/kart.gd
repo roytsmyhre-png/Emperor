@@ -206,7 +206,7 @@ func _tegn_pynt() -> void:
 	for i in Motor.W * Motor.H:
 		if fjell.has(i): Fjelltegner.tegn(_pynt, fjell[i])
 		if not Motor.ter[i] or Motor.ter[i] == Motor.FJELL: continue
-		var navn := "skog" if Motor.ter[i] == Motor.SKOG else "kratt"
+		var navn: String = { Motor.SKOG: "skog", Motor.MYR: "myr" }.get(Motor.ter[i], "kratt")
 		_pynt.draw_texture_rect_region(tavle, Rect2(i % Motor.W * RUTE - 16, i / Motor.W * RUTE - 16, 96, 96), Figurer.celle(navn, int(Figurer.hash2(i, 77) * 24)))
 
 func _tegn_elv() -> void:
@@ -373,9 +373,9 @@ func _tegn_merker() -> void:
 		if u.T.rounds: _sone(u.x, u.y, Motor.sight(u), GUL) # synsfeltet
 		if u.T.dom == Enhetstype.AIR:
 			for v in Motor.units:
-				if v.t == "sam" and v.o != Spill.ME and Motor.sees(Spill.ME, v): _sone(v.x, v.y, Motor.SAM.range, RØD)
+				if v.T.aa and not v.on and v.o != Spill.ME and Motor.sees(Spill.ME, v): _sone(v.x, v.y, Motor.SAM.range, RØD)
 			for t: Dictionary in Motor.strikes(u): _hjørner(t.i % Motor.W, t.i / Motor.W, GUL)
-		if u.t == "artillery" and not u.on and u.mv >= Motor.max_mv(u): # skuddhold og mål
+		if Motor.can_shoot(u): # skuddhold og mål
 			_sone(u.x, u.y, Motor.gun_range(u), GUL)
 			for t: Dictionary in Motor.targets(u) + Motor.breaches(u): _hjørner(t.i % Motor.W, t.i / Motor.W, GUL)
 	if c: _hjørner(c.x, c.y, Color.WHITE)
@@ -424,7 +424,7 @@ const SMELL := 0.48 # sekunder
 
 ## start er sekunder til hendelsen begynner, treff er sekunder fra den begynner til det smeller
 func ny_smell(f: Dictionary, fra, start := 0.0, treff := 0.0) -> void:
-	smell.append({ x = f.x, y = f.y, fra = fra, vent = maxf(0.01, treff) / SMELL, t = -(start + treff) / SMELL })
+	smell.append({ x = f.x, y = f.y, fra = fra, missil = f.get("a", "") in ["missile", "sam"], vent = maxf(0.01, treff) / SMELL, t = -(start + treff) / SMELL })
 
 ## Midten av en rute, målt i vinduet
 func skjermpunkt(x: int, y: int) -> Vector2:
@@ -449,6 +449,12 @@ func _tegn_smell() -> void:
 			var fra := Vector2(b.fra) + Vector2(0.5, 0.5)
 			var q := fra.lerp(mål, k)
 			var g := _p(q.x, q.y) - Vector2(0, sin(k * PI) * z * 0.7)
+			if b.missil: # røykstripe bak missilet
+				for n in range(1, 9):
+					var s := k - n * 0.045
+					if s < 0: break
+					var h := fra.lerp(mål, s)
+					_kule(_p(h.x, h.y) - Vector2(0, sin(s * PI) * z * 0.7), z * (0.08 + n * 0.012), Color(0.75, 0.73, 0.7, 0.55 - n * 0.055))
 			_kule(g, z * 0.24, Color("#ffaa32"))
 			_smell.draw_circle(g, z * 0.08, Figurer.MØRK, true, -1, true)
 			continue

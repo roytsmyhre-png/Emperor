@@ -15,8 +15,8 @@ var lvl := 1           ## Nivå (bare festninger)
 var mv := 0.0
 var on := 0            ## Id til skipet eller flyplassen enheten er om bord i
 var fuel := 0
-var bombed := 0        ## Bombeflyet har sluppet bombene denne runden
-var sh := 3            ## Skudd igjen (SAM)
+var bombed := 0        ## Bomber, torpedo eller missiler er brukt denne runden
+var sh := 3            ## Skudd igjen mot fly
 var sail := false      ## Datamotstanderens transportskip er på vei ut
 var ord := ""          ## Stående ordre: goto, explore, sentry, skip eller fort
 var ord_n := 0         ## Runder igjen til enheten er befestet
@@ -44,7 +44,7 @@ func til_ordbok() -> Dictionary:
 	if lvl > 1: u.lvl = lvl
 	if bombed: u.bombed = bombed
 	if sail: u.sail = 1
-	if t == "sam": u.sh = sh
+	if T.aa: u.sh = sh
 	return u
 
 static func fra_ordbok(q: Dictionary) -> Enhet:

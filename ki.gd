@@ -1,12 +1,17 @@
 extends Node
 ## Datamotstander. Følger samme regler og samme krigståke som spilleren: den bruker bare seen, mem og synlige enheter.
-## Eneste fordel er produksjonsfaktoren fra vanskelighetsgraden. Lastes som autoload under navnet KI.
+## Fordelene den får, følger av vanskelighetsgraden: DIFF og BRUTAL i motor.gd. På lett spiller den uten vurderingene under «Vurdering».
+## Lastes som autoload under navnet KI.
 
-const ØNSKER := ["stal", "fly", "masse", "fort", "rekk3", "artilleri", "motor", "bombe", "torpedo", "sam", "rekk4", "radar", "overvak", "ubat", "hangar"]
+const ØNSKER := ["stal", "fly", "masse", "fort", "rekk3", "artilleri", "motor", "bombe", "torpedo", "sam", "rekk4", "radar", "overvak", "ubat", "missil", "hangar"]
+const ØNSKER_SKARP := ["stal", "masse", "rekk3", "fort", "fly", "sam", "motor", "bombe", "artilleri", "missil", "torpedo", "rekk4", "radar", "overvak", "ubat", "hangar"]
 
 var jernbane := true ## Slås av i test/spor, siden fasiten er laget før jernbane og festninger kom
 var festninger := true
 var nye_fly := true ## Torpedobombere og overvåkingsfly
+
+var enkle: Array = [] ## Spillere som alltid bruker den enkle utgaven. Brukes av testene.
+var skarp := true
 
 var M: Node
 var p := 0
@@ -23,6 +28,9 @@ func run(spiller: int) -> void:
 	p = spiller
 	P = M.players[p]
 	_fiender_versjon = -1
+	skarp = M.diff != "lett" and not enkle.has(p)
+	_krav.clear()
+	_nok = M.cities.any(enemy_city) and troops().size() >= 2 * M.city_count(p)
 	_forskning()
 	_produksjon()
 	_artilleri()
@@ -32,6 +40,7 @@ func run(spiller: int) -> void:
 	_bombefly()
 	_torpedobombere()
 	_overvåkingsfly()
+	_missiler()
 	_krigsskip()
 	_transport()
 	_landgang()
@@ -87,7 +96,7 @@ func armies_in(c: By) -> int:
 	return n
 
 func good(u: Enhet, i: int, least: float) -> bool:
-	var f: Enhet = M.defender(i)
+	var f: Enhet = M.defender(i, u)
 	return f != null and M.can_hit(u, f, i) and M.odds(u, f, i) >= least
 
 func own_port(i: int) -> bool:
@@ -124,10 +133,126 @@ func walk(u: Enhet, find: Callable) -> bool:
 	return true
 
 
+# ---------- Vurdering ----------
+## Skaden u kan regne med å gjøre før den selv er slått ut
+func _skade(u: Enhet, foe: Enhet, i: int) -> float:
+	var h: float = M.hit_chance(u, foe, i)
+	return ceilf(float(u.hp) / M.damage_back(u, foe, i)) * h / (1 - h) * M.damage(u, foe, i)
+
+## Skaden alle troppene som når fram denne runden, kan gjøre til sammen. Skaden består fra angrep til angrep.
+func _samlet(i: int, foe: Enhet) -> float:
+	var q: Vector2i = M.pos(i)
+	var n := 0.0
+	for v in troops():
+		if not v.on and v.mv > 0 and M.dist(v, q) <= maxf(1, v.mv) and comp_of(v) == M.comp[i]: n += _skade(v, foe, i)
+	return n
+
+## Hva det er verdt å slå ut det som står i ruten
+func _verdi(i: int) -> float:
+	var n := 0.0
+	for v: Enhet in M.foes_seen(p, i): n += v.T.cost + (60 if v.t == "transport" else 0)
+	if M.city[i]: n += 80
+	var q: Vector2i = M.pos(i)
+	for c in cities:
+		if M.dist(c, q) <= 2: return n + 40
+	return n
+
+## Om angrepet lønner seg, alene eller sammen med dem som kan følge etter
+func _lønner(u: Enhet, i: int) -> bool:
+	var f: Enhet = M.defender(i, u)
+	if not f or not M.can_hit(u, f, i): return false
+	var o: float = M.odds(u, f, i)
+	if o >= 0.8: return true
+	var v := _verdi(i)
+	var egen: float = u.T.cost * (0.5 + 0.5 * u.hp / M.max_hp(u))
+	if o >= (0.2 if M.city[i] else 0.4) and o * v > (1 - o) * egen * 1.2: return true
+	return u.T.troop and v > egen * 0.5 and _samlet(i, f) >= f.hp * 1.1
+
+## Fremmed by eller fiende det er verdt å gå løs på nå
+func _mål(u: Enhet, i: int) -> bool:
+
+	if enemy_at(i): return _lønner(u, i)
+	if not foreign(i): return false
+	var c: By = M.city[i]
+	var s: float = M.storm_chance(c, u, P.wall.get(c.id, 0))
+	return s >= 0.4 or (s >= 0.15 and troops().filter(func(v: Enhet) -> bool: return not v.on and M.dist(v, c) <= 3).size() >= 3)
+
+## Rutene troppene er på vei til, så de sprer seg i stedet for å gå til samme sted: enhetens id -> rute
+var _krav := {}
+var _nok := false ## Et annet rike er funnet, og det er tropper nok til å holde vakt i alle byene
+
+## Ruter andre alt har tatt på seg: nøytrale byer med to på vei, og det ukjente rundt målet til en speider
+func _tatt(u: Enhet) -> Dictionary:
+	var ut := {}
+	var antall := {}
+	for id: int in _krav:
+		if id == u.id or not M.ids.has(id): continue
+		var i: int = _krav[id]
+		if P.seen[i]:
+			antall[i] = antall.get(i, 0) + 1
+			if antall[i] > 1 or M.res_at[i]: ut[i] = true
+			continue
+		var q: Vector2i = M.pos(i)
+		for y in range(maxi(0, q.y - 2), mini(M.H, q.y + 3)):
+			for x in range(maxi(0, q.x - 2), mini(M.W, q.x + 3)): ut[y * M.W + x] = true
+	return ut
+
+## Veien ut for en tropp som ikke har noe å gjøre i nærheten
+func _utover(u: Enhet) -> PackedInt32Array:
+	var tatt := _tatt(u)
+	var q: PackedInt32Array = M.flood(u, func(i: int) -> bool: return not (tatt.has(i) and not enemy_city_at(i)) and (not P.seen[i] or free_res(i) or _mål(u, i)), 45)
+	if not q and tatt: q = M.flood(u, func(i: int) -> bool: return not P.seen[i] or free_res(i) or _mål(u, i), 45)
+	if q: _krav[u.id] = q[-1]
+	return q
+
+func enemy_city_at(i: int) -> bool:
+	return M.city[i] != null and enemy_city(M.city[i])
+
+## Skadde tropper trekker seg tilbake til en egen by i nærheten og blir der til de er hele. Returnerer true når enheten er opptatt med det.
+func _pleie(u: Enhet) -> bool:
+	if u.hp * 2 > M.max_hp(u): return false
+	if own_city(here(u)):
+		M.fortify(u)
+		return true
+	if not M.flood(u, own_city, 5): return false
+	walk(u, func() -> PackedInt32Array: return PackedInt32Array() if own_city(here(u)) else M.flood(u, own_city, 8))
+	return true
+
+## Er en by for godt forsvart, samles troppene et par felt unna til de er mange nok
+func _samles(u: Enhet) -> bool:
+	var k0 := comp_of(u)
+	var mål: Array = M.cities.filter(func(c: By) -> bool: return enemy_city(c) and comp_of(c) == k0)
+	if not mål: return false
+	var post := func(i: int) -> bool:
+		if not M.ter[i] or M.ter[i] == M.MYR or M.city[i] and not own_city(i): return false
+		var q: Vector2i = M.pos(i)
+		var nær := false
+		for c: By in mål:
+			var d: int = M.dist(c, q)
+			if d < 2: return false
+			if d <= 3: nær = true
+		return nær
+	if not post.call(here(u)):
+		if not M.flood(u, post, 40): return false
+		walk(u, func() -> PackedInt32Array: return PackedInt32Array() if post.call(here(u)) else M.flood(u, post, 40))
+	if alive(u) and post.call(here(u)): M.fortify(u)
+	return true
+
+## Målene artilleri og missiler har, det mest lønnsomme først
+func _skuddmål(u: Enhet) -> Array:
+	var l: Array = M.targets(u)
+	return M.sortert(l, func(t: Dictionary) -> float: return -(t.kill + 0.15) * _verdi(t.i)) if skarp else l
+
+
 # ---------- Forskning og produksjon ----------
 func _forskning() -> void:
 	if P.goal: return
 	var o: Array = M.open(p)
+	if skarp:
+		for t in ØNSKER_SKARP:
+			if o.has(t) and M.rnd() < 0.85:
+				P.goal = t
+				return
 	for k in ØNSKER.size():
 		if o.has(ØNSKER[k]) and (M.rnd() < 0.7 or k == ØNSKER.size() - 1):
 			P.goal = ØNSKER[k]
@@ -135,7 +260,24 @@ func _forskning() -> void:
 	if o: P.goal = o[0]
 
 func _pick(c: By, t: String) -> String:
-	return t if M.can_build(c, t) else ""
+	return t if M.TYPES.has(t) and M.can_build(c, t) else ""
+
+
+## Om byen kan bli angrepet uten forvarsel: et annet rike er funnet, og byen ligger ved kysten eller på samme øy som det
+func _utsatt(c: By) -> bool:
+	if danger(c): return true
+	if not _nok: return false
+	if c.coastal: return true
+	return M.cities.any(func(k: By) -> bool: return enemy_city(k) and comp_of(k) == comp_of(c))
+
+## Det en by bygger for å styrke seg selv, når den er trygg og har tropper nok i nærheten. Tom når den heller bør bygge enheter.
+func _utbygging(c: By, local: int, front: bool) -> String:
+	if danger(c) or local < 2: return ""
+	var n := cities.size()
+	var kaserner := cities.filter(func(k: By) -> bool: return k.bar > 0).size() + num("barracks")
+	if n >= 4 and c.size >= 2 and kaserner < (n / 3.0 if front else n / 5.0) and M.can_build(c, "barracks") and M.rnd() < 0.5: return "barracks"
+	if c.ind < (2 if c.size < 3 else 3) and num("industry") <= n / 2.5 and M.rnd() < 0.5: return "industry"
+	return ""
 
 func _produksjon() -> void:
 	count = {}
@@ -163,7 +305,20 @@ func _produksjon() -> void:
 		var walled: bool = M.cities.any(func(k: By) -> bool: return enemy_city(k) and P.wall.get(k.id, 0) > 0 and comp_of(k) == k0) # forsvarsverk krever mer artilleri
 		if not walled: walled = foes().any(func(v: Enhet) -> bool: return v.t == "fortress" and comp_of(v) == k0)
 		var n := cities.size()
+		if skarp and _utsatt(c) and not armies_in(c):
+			M.set_prod(c, "army")
+			count.army = num("army") + 1
+			continue
+		if skarp and (front or work) and local < 14: # tropper går foran alt annet så lenge det er noe å ta på øya
+			var hva := "army"
+			if local >= 3 and num("tank") < local * 0.6: hva = "tank"
+			elif front and num("artillery") < local / 4.0: hva = "artillery"
+			M.set_prod(c, hva)
+			count[hva] = num(hva) + 1
+			continue
+		var utbygging := _utbygging(c, local, front) if skarp else ""
 		if danger(c) and armies_in(c) < 2: want = "army"
+		elif utbygging: want = utbygging
 		elif danger(c) and M.can_build(c, "wall") and num("wall") <= n / 5.0 and M.rnd() < 0.3: want = "wall"
 		elif front and local >= 3 and num("artillery") < local / (2.0 if walled else 4.0): want = "artillery"
 		elif not danger(c) and local >= 4 and M.can_build(c, "barracks") and num("barracks") + cities.filter(func(k: By) -> bool: return k.bar > 0).size() <= n / 5.0 and M.rnd() < 0.25: want = "barracks"
@@ -176,7 +331,8 @@ func _produksjon() -> void:
 			elif local < 7 and r < 0.6: want = "army"
 			elif r < 0.68 and num("patrol") < 1: want = "patrol"
 			elif r < 0.8:
-				want = _pick(c, "battleship")
+				want = _pick(c, "cruiser") if num("cruiser") < 1 + num("battleship") else ""
+				if not want: want = _pick(c, "battleship")
 				if not want: want = _pick(c, "destroyer")
 			elif r < 0.88:
 				want = _nytt_fly(c)
@@ -249,7 +405,7 @@ func _vei(c: By, k0: int) -> bool:
 # ---------- Land ----------
 ## Skyt først, så troppene møter svekkede forsvarere. Forsvarsverk tas når garnisonen er vanskelig å slå ut.
 func _fire(u: Enhet) -> bool:
-	var t: Array = M.targets(u)
+	var t := _skuddmål(u)
 	var w: Array = M.breaches(u)
 	if w and (not t or t[0].kill < 0.3): M.shoot_wall(u, w[0].i)
 	elif t: M.shoot(u, t[0].i)
@@ -273,6 +429,11 @@ func _hitch(u: Enhet) -> void:
 		var q: PackedInt32Array = M.flood(u, _ride, 30)
 		if q: M.go(u, q[0])
 
+func _missiler() -> void:
+	for u: Enhet in M.units.filter(func(v: Enhet) -> bool: return v.o == p and v.T.missile > 0):
+		var t := _skuddmål(u)
+		if t: M.shoot(u, t[0].i)
+
 func _artilleri() -> void:
 	for u in mine("artillery"):
 		if u.on or _fire(u): continue
@@ -293,22 +454,33 @@ func _artilleri() -> void:
 		_hitch(u) # ingen mål på øya
 
 func _army_path(u: Enhet) -> PackedInt32Array:
-	var q: PackedInt32Array = M.flood(u, func(i: int) -> bool: return foreign(i) or (enemy_at(i) and good(u, i, 0.35)), 10)
+	var mål := func(i: int) -> bool: return foreign(i) or (enemy_at(i) and good(u, i, 0.35))
+	var q: PackedInt32Array
+	if skarp:
+		var tatt := _tatt(u)
+		q = M.flood(u, func(i: int) -> bool: return _mål(u, i) and (not tatt.has(i) or enemy_city_at(i)), 10)
+		if q: _krav[u.id] = q[-1]
+	else: q = M.flood(u, mål, 10)
 	if q: return q
-	q = M.flood(u, func(i: int) -> bool: return own_city(i) and not armies_in(M.city[i]) and danger(M.city[i]), 8)
+	q = M.flood(u, func(i: int) -> bool: return own_city(i) and not armies_in(M.city[i]) and (_utsatt(M.city[i]) if skarp else danger(M.city[i])), 8)
 	if q: return q
+	if skarp: return _utover(u)
 	return M.flood(u, func(i: int) -> bool: return not P.seen[i] or foreign(i) or free_res(i), 45)
 
 func _tropper() -> void:
-	for u in troops():
+	var alle := troops()
+	if skarp: alle.assign(M.sortert(alle, func(u: Enhet) -> float: return -u.hp * (1 + 4 * M.power(u)))) # de sterkeste først
+	for u in alle:
 		if u.on or not alive(u): continue
 		var c: By = M.city[here(u)]
-		if c and armies_in(c) == 1 and danger(c):
-			var near: PackedInt32Array = M.flood(u, func(i: int) -> bool: return enemy_at(i) and good(u, i, 0.5), 2)
+		if c and armies_in(c) == 1 and (_utsatt(c) if skarp else danger(c)):
+			var near: PackedInt32Array = M.flood(u, func(i: int) -> bool: return enemy_at(i) and good(u, i, 0.6 if skarp else 0.5), 2)
 			if near.size() == 1: M.go(u, near[0])
 			else: M.fortify(u)
 			continue
+		if skarp and _pleie(u): continue
 		if walk(u, _army_path.bind(u)) or not alive(u): continue
+		if skarp and _samles(u): continue
 		# Ingenting igjen å gjøre på denne øya: finn en havn og gå om bord
 		var by: By = M.city[here(u)]
 		if by and _loading(here(u)):
@@ -424,13 +596,27 @@ func _overvåkingsfly() -> void:
 func _krigsskip() -> void:
 	for u: Enhet in M.units.filter(func(v: Enhet) -> bool: return v.o == p and v.T.dom == Enhetstype.SEA and v.t != "transport"):
 		if not alive(u): continue
+		if skarp: # skip er sårbare i havn når fienden kommer over land
+			var trygg := func(i: int) -> bool: return own_city(i) and not _truet(i)
+			if u.hp < u.T.hp / 2.0 and M.flood(u, trygg):
+				if not trygg.call(here(u)): walk(u, func() -> PackedInt32Array: return PackedInt32Array() if trygg.call(here(u)) else M.flood(u, trygg))
+				continue
+			if walk(u, _skipsvei.bind(u)) or not alive(u) or not M.city[here(u)] or not _truet(here(u)): continue
+			var ut: PackedInt32Array = M.flood(u, func(i: int) -> bool: return M.ter[i] == M.HAV, 2)
+			if ut: M.go(u, ut[0])
+			continue
 		if u.hp < u.T.hp / 2.0:
 			if not own_city(here(u)): walk(u, func() -> PackedInt32Array: return PackedInt32Array() if own_city(here(u)) else M.flood(u, own_city))
 			continue
 		walk(u, _skipsvei.bind(u))
 
+## Om fienden har landenheter tett på ruten
+func _truet(i: int) -> bool:
+	var q: Vector2i = M.pos(i)
+	return foes().any(func(v: Enhet) -> bool: return v.T.dom == Enhetstype.LAND and not v.T.fixed and M.dist(v, q) <= 3)
+
 func _skipsvei(u: Enhet) -> PackedInt32Array:
-	var q: PackedInt32Array = M.flood(u, func(i: int) -> bool: return enemy_at(i) and good(u, i, 0.5), 14)
+	var q: PackedInt32Array = M.flood(u, func(i: int) -> bool: return enemy_at(i) and (_lønner(u, i) if skarp else good(u, i, 0.5)), 14)
 	if q: return q
 	q = M.flood(u, unseen, 999 if u.t == "patrol" else 25)
 	if q: return q
@@ -451,7 +637,7 @@ func _beach(i: int) -> bool: # herfra kan tropper gå i land nær et mål
 	return false
 
 func _waiting(i: int) -> bool:
-	return own_city(i) and armies_in(M.city[i]) > 0
+	return own_city(i) and armies_in(M.city[i]) > (1 if skarp and _utsatt(M.city[i]) else 0)
 
 func _transport() -> void:
 	var need := mini(M.TYPES.transport.cap, 2 + M.turn / 20)
@@ -483,7 +669,8 @@ func _landgang() -> void:
 		if not u.on or not alive(u): continue
 		var ship: Enhet = M.by_id(u.on)
 		if not ship or not ship.sail: continue
-		var path: PackedInt32Array = M.flood(u, func(i: int) -> bool: return foreign(i) or (enemy_at(i) and good(u, i, 0.4)), 16)
+		var path: PackedInt32Array = M.flood(u, func(i: int) -> bool: return _mål(u, i) if skarp else foreign(i) or (enemy_at(i) and good(u, i, 0.4)), 16)
+		if skarp and not path and _beach(M.idx(ship.x, ship.y)): path = M.flood(u, func(i: int) -> bool: return M.walkable(i) and M.ter[i] != M.MYR and not foreign(i) and not enemy_at(i), 1)
 		if not path: path = M.flood(u, func(i: int) -> bool: return M.ter[i] > 0 and free_res(i), 6)
 		if path: M.go(u, path[0])
 	for u: Enhet in mine("artillery") + mine("general"):

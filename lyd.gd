@@ -4,7 +4,7 @@ extends Node
 static var INNSTILLINGER := "user://innstillinger.cfg" ## testene bytter denne
 
 ## Sekunder fra lyden starter til det smeller, så eksplosjonen på kartet kommer samtidig
-const TREFF := { "panser": 0.4, "skipskanon": 0.7, "torpedo": 1.0, "bomber": 0.8, "luftvern": 0.8, "styrt": 1.1, "kanon": 0.34 }
+const TREFF := { "panser": 0.4, "skipskanon": 0.7, "torpedo": 1.0, "bomber": 0.8, "luftvern": 0.8, "missil": 1.0, "styrt": 1.1, "kanon": 0.34 }
 const FLYTT := { "army": "marsj", "general": "marsj", "artillery": "stridsvogn", "tank": "stridsvogn", "fighter": "jagerfly", "torpedo": "jagerfly", "bomber": "bombefly", "recon": "storfly" }
 const PAUSE := 25.0        ## Stille mellom hver gang marsjen spilles
 const STEMMER := 14        ## Så mange effekter kan høres samtidig
@@ -98,7 +98,7 @@ func spill(navn: String, db := 0.0, sted = null, vent := 0.0) -> void:
 ## Hvilken lyd en hendelse i Motor.fx har. a er typen som angriper, d typen som blir angrepet.
 func velg(f: Dictionary) -> String:
 	var a: String = f.get("a", "")
-	if a in ["styrt", "sam"]: return "styrt" if a == "styrt" else "luftvern"
+	if a in ["styrt", "sam", "missile"]: return { "styrt": "styrt", "sam": "luftvern" }.get(a, "missil")
 	var T: Dictionary = Motor.TYPES
 	var i_lufta: bool = f.get("d", "") != "" and T[f.d].dom == Enhetstype.AIR
 	if a == "fighter" or i_lufta: return "luftkamp"

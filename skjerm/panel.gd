@@ -70,7 +70,9 @@ func _enhet(u: Enhet) -> void:
 	legg(Stil.måler(float(u.hp) / M.max_hp(u)))
 	var l := "Bevegelse %s av %d" % [Spill.tall(maxf(0, u.mv)), M.max_mv(u)]
 	if u.mv < 0: l += ". Krevende terreng tar %s av neste runde" % Spill.tall(-u.mv)
-	if u.t == "sam": l = "Skudd igjen denne runden: %d av %d. Rekkevidde %d felt" % [u.sh, M.SAM.shots, M.SAM.range]
+	if u.T.aa:
+		var skudd := "%d av %d. Rekkevidde %d felt" % [u.sh, M.SAM.shots, M.SAM.range]
+		l = l + ". Skudd igjen mot fly: " + skudd if u.T.missile else "Skudd igjen denne runden: " + skudd
 	elif u.T.fixed: l = "Ser %d felt" % M.sight(u)
 	if u.T.rounds:
 		if u.on or her: l += ", klar for %d runder i luften" % u.T.fuel
@@ -88,7 +90,7 @@ func _enhet(u: Enhet) -> void:
 	if u.dug: legg(Stil.melding("Befestet. Stillingen gjelder til enheten flytter eller angriper."))
 	elif u.ord == "fort": legg(Stil.melding("Befester seg, klar %s." % ("om to runder" if u.ord_n > 1 else "neste runde")))
 	if u.T.once: _bombemål(u)
-	elif u.t == "artillery" and not u.on: _skuddmål(u)
+	elif M.gun_range(u) and not u.on: _skuddmål(u)
 	if not u.T.fixed:
 		var g := GridContainer.new()
 		g.columns = 2
@@ -154,14 +156,14 @@ func _bombemål(u: Enhet) -> void:
 			else: legg(Stil.linje(Stil.ikon(t.foe.t, t.foe.o, 32), ("Angrip " if torpedo else "Bomb ") + Motor.low(t.foe.T.n), Spill.pct(t.chance), _målinfo(t.foe, t.i), s.flytt.bind(u, t.i % Motor.W, t.i / Motor.W, true)))
 
 func _skuddmål(u: Enhet) -> void:
-	legg(Stil.undertittel("Mål innen %d felt" % Motor.gun_range(u)))
+	legg(Stil.undertittel("%s innen %d felt" % ["Missilmål" if u.T.missile else "Mål", Motor.gun_range(u)]))
 	var l := Motor.targets(u)
 	var w := Motor.breaches(u)
-	if u.mv < Motor.max_mv(u): legg(Stil.tekst("Kan ikke skyte mer denne runden."))
-	elif not l and not w: legg(Stil.tekst("Ingen synlige fiender. Andre enheter kan speide for artilleriet."))
+	if not Motor.can_shoot(u): legg(Stil.tekst("Kan ikke skyte mer denne runden."))
+	elif not l and not w: legg(Stil.tekst("Ingen synlige fiender. Andre enheter kan speide for %s." % ("krysseren" if u.T.missile else "artilleriet")))
 	else:
 		for t: Dictionary in w: legg(Stil.linje(Stil.ikon(t.what, t.o, 32), "Skyt på forsvarsverk" if t.what == "wall" else "Ta ett nivå av festning", Spill.pct(t.chance), "%s, nivå %d" % [t.sted, t.lvl] if t.sted else "Nivå %d" % t.lvl, s.beleir.bind(u, t.i)))
-		for t: Dictionary in l: legg(Stil.linje(Stil.ikon(t.foe.t, t.foe.o, 32), "Skyt på " + Motor.low(t.foe.T.n), Spill.pct(t.kill), _målinfo(t.foe, t.i), s.skyt.bind(u, t.i)))
+		for t: Dictionary in l: legg(Stil.linje(Stil.ikon(t.foe.t, t.foe.o, 32), "Skyt på " + Motor.low(t.foe.T.n), Spill.pct(t.kill) if t.kill > 0 else "", _målinfo(t.foe, t.i) + ("" if t.kill > 0 else ". " + Spill.stor(Spill.skudd(u, t.foe, t.i))), s.skyt.bind(u, t.i)))
 
 func _enhetsliste(l: Array) -> void:
 	for v: Enhet in l:
@@ -202,7 +204,7 @@ func _vei(c: By) -> void:
 		legg(Stil.knapp("Bygg " + den, s.utfør.bind("road-ok"), "Viktig"))
 	legg(Stil.undertittel("Pris per rute"))
 	var f := Motor.RAIL if bane else 1
-	legg(Stil.tekst("Slette %d, skog %d, fjell %d%s" % [Motor.ROAD[1] * f, Motor.ROAD[2] * f, Motor.ROAD[3] * f, ". Prisen er den samme der det alt går vei." if bane else ""]))
+	legg(Stil.tekst("Slette %d, skog %d, myr %d, fjell %d%s" % [Motor.ROAD[1] * f, Motor.ROAD[2] * f, Motor.ROAD[4] * f, Motor.ROAD[3] * f, ". Prisen er den samme der det alt går vei." if bane else ""]))
 	legg(Stil.knapp("Avbryt", s.utfør.bind("road-no")))
 
 

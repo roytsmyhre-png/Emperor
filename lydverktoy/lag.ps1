@@ -1,6 +1,7 @@
 # Lager lydfilene i ../lyd. Bruk: .\lag.ps1            alt
 #                                .\lag.ps1 kanon panser  bare disse
 # Krever bare Windows. Filen er uten norske bokstaver fordi Windows PowerShell 5.1 kan lese dem feil.
+[CmdletBinding(PositionalBinding = $false)]
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Bare, [string]$Ut = '')
 $ErrorActionPreference = 'Stop'
 if (-not $Ut) { $Ut = Join-Path $PSScriptRoot '..\lyd' }

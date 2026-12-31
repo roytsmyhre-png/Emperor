@@ -45,6 +45,7 @@ void fragment() {
 	} else {
 		float skog = dot(vec4(equal(t, vec4(2.0))), k);
 		float fjell = dot(vec4(equal(t, vec4(3.0))), k);
+		float myr = dot(vec4(equal(t, vec4(4.0))), k);
 		float e = smoothstep(0.54, 0.66, v);
 		vec3 gress = mix(vec3(0.215, 0.235, 0.125), vec3(0.335, 0.31, 0.175), smoothstep(-0.16, 0.2, n4 + n2 * 0.5 + n1 * 0.2)); // friskt og tørt gress
 		gress = mix(gress, vec3(0.27, 0.215, 0.145), smoothstep(0.13, 0.26, n2 + n1 * 0.5) * 0.7); // bar jord
@@ -54,6 +55,12 @@ void fragment() {
 		float lys = (bakke(w + vec2(d, d)) - bakke(w - vec2(d, d))) * 1.9;
 		c *= 1.0 + clamp(lys, -0.45, 0.5) * mix(0.35, 1.0, e);
 		c *= 1.0 + n3 * 0.3 + n(w * 131.0) * 0.22;
+		float m = clamp(myr * 1.7 - 0.35 + n1 * 1.2, 0.0, 1.0) * e; // våt torv med tuer av mose og mørke pytter
+		vec3 torv = mix(vec3(0.115, 0.098, 0.062), vec3(0.205, 0.195, 0.085), smoothstep(-0.12, 0.16, n(w * 13.0 + 60.0) + n3 * 0.5));
+		c = mix(c, torv * (1.0 + clamp(lys, -0.45, 0.5) * 0.7 + n(w * 131.0) * 0.25), m * 0.9);
+		float bredt = n(w * vec2(17.0, 27.0) + vec2(17.0, 71.0)) - n(w * vec2(4.0, 6.0) + vec2(17.0, 71.0)) * 0.6; // uten de store formene, så pyttene ikke flyter sammen til tjern
+		float pytt = smoothstep(0.07, 0.13, bredt + n3 * 0.15) * smoothstep(0.4, 0.75, m);
+		c = mix(c, vec3(0.062, 0.084, 0.088) + vec3(0.3, 0.36, 0.38) * max(n(w * vec2(9.0, 31.0)), 0.0) * 0.4, pytt * 0.85);
 	}
 	COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
 }

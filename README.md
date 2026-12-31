@@ -12,6 +12,7 @@ Spillet er laget i Godot 4.8. All tekst i spillet er på norsk.
 - [Styring](#styring)
 - [Lyd](#lyd)
 - [Kart og bevegelse](#kart-og-bevegelse)
+- [Myr](#myr)
 - [Fjell](#fjell)
 - [Elver](#elver)
 - [Jernbane](#jernbane)
@@ -51,13 +52,13 @@ På startskjermen velger du:
 |---|---|
 | Verden | Liten (40 × 28 ruter), middels (56 × 36) eller stor (72 × 46) |
 | Motstandere | 1, 2 eller 3 |
-| Motstand | Lett, normal eller hard |
+| Motstand | Lett, normal, hard eller brutal. Se [Motstanderne](#motstanderne) |
 
 Kartet lages tilfeldig hver gang. En liten verden har rundt 17 byer, en middels rundt 31 og en stor rundt 50.
 
 Spillet lagres i `%APPDATA%\Godot\app_userdata\Emperor\lagring.json` ved starten av hver runde, ved enkelte valg underveis og når du lukker vinduet. Det finnes én lagringsplass, så et nytt spill erstatter det gamle.
 
-Eldre lagrede spill kan åpnes og spilles videre. Er spillet lagret før elver og fjellhøyder kom, får det ikke elver, og alle fjellene har høyde 1.
+Eldre lagrede spill kan åpnes og spilles videre. Er spillet lagret før elver og fjellhøyder kom, får det ikke elver, og alle fjellene har høyde 1. Myr finnes bare i spill som er startet etter at den kom.
 
 ## Mål
 
@@ -99,7 +100,7 @@ Dra for å flytte kartet, og rull for å zoome. Klikk i minikartet for å hoppe 
 | `U` | Utforsk automatisk |
 | `V` | Vakt |
 | `B` | Befest |
-| `S` | Skyt på beste mål (artilleri) |
+| `S` | Skyt på beste mål (artilleri og missilkrysser) |
 | `O` | Hopp over denne runden |
 | `L` | Last om bord |
 | `C` | Sentrer kartet på valgt enhet eller by |
@@ -110,7 +111,7 @@ Dra for å flytte kartet, og rull for å zoome. Klikk i minikartet for å hoppe 
 
 ## Lyd
 
-Kamper høres etter hva som slåss: geværild, panserkanoner, artilleri, skipsartilleri, torpedoer, bomber, luftkamp og luftvern. Lyden kommer fra den siden av skjermen der kampen er, og er svakere når den er utenfor kartutsnittet. Enheter som flytter seg, høres også. Flyalarmen går når en av byene dine blir angrepet.
+Kamper høres etter hva som slåss: geværild, panserkanoner, artilleri, skipsartilleri, torpedoer, missiler, bomber, luftkamp og luftvern. Lyden kommer fra den siden av skjermen der kampen er, og er svakere når den er utenfor kartutsnittet. Enheter som flytter seg, høres også. Flyalarmen går når en av byene dine blir angrepet.
 
 Krigsmarsjen spilles med en pause på 25 sekunder mellom hver gang, og dempes litt når det er kamp. Styrken på musikk og lydeffekter velges under **Lyd** øverst i vinduet eller på startskjermen, og huskes til neste gang.
 
@@ -125,6 +126,7 @@ Enheter kan gå i åtte retninger. Avstander telles likt rett fram og på skrå.
 | Slette | 1 | Ingen |
 | Skog | Hele bevegelsen, halve for panser og generaler | 7 prosentpoeng |
 | Fjell | Hele bevegelsen, halve for panser og generaler. Se [Fjell](#fjell) for høyde 2 og 3 | 12 eller 20 prosentpoeng |
+| Myr | Hele bevegelsen, også for panser og generaler | Ulempe: angriperen treffer 10 prosentpoeng bedre |
 | By | 1 | 7 prosentpoeng, 16 med Bunkerteknikk |
 | Vei | ½ per steg mellom to ruter med vei | Som terrenget under |
 | Jernbane | ¼ per steg mellom to ruter med jernbane | Som terrenget under |
@@ -135,11 +137,19 @@ Panser og generaler kommer altså to skog- eller fjellruter per runde, mens infa
 
 Utenfor byer er det plass til høyst **to enheter** i hver rute. Last om bord i skip teller ikke. I byer er det ingen grense.
 
-Den sterkeste enheten forsvarer ruten. **Taper den, går alle enhetene i ruten tapt.** Det gjelder også i byer og når artilleri skyter.
+Den sterkeste enheten forsvarer ruten. Når landenheter angriper en by med skip i havn, regnes skipene som svake, så en garnison forsvarer som regel foran dem. **Taper den, går alle enhetene i ruten tapt.** Det gjelder også i byer og når artilleri skyter.
 
 ### Synsfelt
 
-Byer og de fleste enheter ser to felt. Patruljebåt, jagerfly og SAM-batteri ser tre, radarstasjon fire og overvåkingsfly seks. Fjernoptikk gir ett felt til, og to for radarstasjonen.
+Byer og de fleste enheter ser to felt. Patruljebåt, jagerfly, SAM-batteri og missilkrysser ser tre, radarstasjon fire og overvåkingsfly seks. Fjernoptikk gir ett felt til, og to for radarstasjonen.
+
+## Myr
+
+- Myr stanser alle landenheter. Den som går inn i en myr, har brukt opp bevegelsen for runden, uansett hvor mye den hadde igjen.
+- Den som står i myr, er lettere å treffe: Angriperen får 10 prosentpoeng bedre treffsjanse. Det gjelder også artilleri, missiler og bombefly.
+- Med vei eller jernbane gjennom myra går enhetene med vanlig fart. Ulempen i forsvar er den samme.
+- Fly påvirkes ikke når de flyr over.
+- Myr ligger aldri inntil byer eller på forekomster.
 
 ## Fjell
 
@@ -173,6 +183,7 @@ Velg **Jernbane** i en by og klikk på ruten eller byen den skal gå til, på sa
 |---|---|---|
 | Pris på slette | 4 | 12 |
 | Pris i skog | 8 | 24 |
+| Pris i myr | 12 | 36 |
 | Pris i fjell | 16 | 48 |
 | Bevegelse per steg | ½ | ¼ |
 | Ruter per runde, artilleri | 2 | 4 |
@@ -227,6 +238,7 @@ Velg **Vei** i byen og klikk på ruten eller byen den skal gå til. Spillet finn
 |---|---|
 | Slette | 4 |
 | Skog | 8 |
+| Myr | 12 |
 | Fjell | 16 |
 
 Veien bygges rute for rute, og byen går deretter tilbake til det den bygde før. Byggingen stopper så lenge en fiende står på neste rute. Fiender kan også bruke veiene dine.
@@ -283,6 +295,7 @@ Byen bruker produksjonen på forskning i stedet for å bygge. Se [Forskning](#fo
 | Ubåt | 60 | 3 | 3 | 4 | Dykkerteknikk | Skjult til fienden er nær, angriper bare skip til havs |
 | Hangarskip | 100 | 8 | 1 | 4 | Hangarskip | Frakter seks jagerfly og torpedobombere, angriper bare til havs |
 | Slagskip | 140 | 12 | 2 | 4 | Skipskanoner | Kan bombardere enheter på land |
+| Missilkrysser | 240 | 14 | 2 | 5 | Styrte missiler | Sender missiler mot land og sjø, skyter på fly og oppdager ubåter. Se [Missilkrysser](#missilkrysser) |
 
 ### Reparasjon
 
@@ -315,7 +328,10 @@ Angriperens treffsjanse starter på **50 %** og justeres slik:
 | Panser | +10 når det angriper, −10 når det forsvarer |
 | Støtte fra general | +10 når angriperen har det, −10 når forsvareren har det |
 | Forsvareren er befestet | −15 |
+| Missilkrysser | +5 når den angriper, −5 når den forsvarer |
 | Forsvareren står i skog | −7 |
+| Forsvareren står i myr | +10 |
+| Landenhet angriper skip i by | +20. Se [Skip i havn](#skip-i-havn) |
 | Forsvareren står i fjell | −12 på høyde 1, −20 på høyde 2 |
 | Landenhet angriper over en elv | −10 |
 | Festning i ruten | −12 per nivå |
@@ -414,7 +430,28 @@ For å frakte tropper bygger du et transportskip i en havneby og trykker **Last 
 
 Fra skipet går enhetene i land på en naborute. Både ombordstigning fra kysten og landgang bruker opp bevegelsen. Et skip som går inn i en havneby, losser alt. Går et skip tapt, går lasten med.
 
-Ubåter er usynlige til en fiende er på naboruten, eller en destroyer er innen to felt. I byer er de synlige.
+Ubåter er usynlige til en fiende er på naboruten, eller en destroyer eller missilkrysser er innen to felt. I byer er de synlige.
+
+### Skip i havn
+
+Skip som ligger i en by, er svært sårbare når **landenheter** angriper byen:
+
+- Angriperen treffer 20 prosentpoeng bedre.
+- Hvert treff gir tre ganger så mye skade.
+- Skipet gjør bare 1 i skade tilbake.
+
+Panser slår dermed oftest ut selv et slagskip i havn. Hold en garnison i byen, eller legg skipene til havs når fienden nærmer seg over land. Angrep fra skip og fly påvirkes ikke.
+
+### Missilkrysser
+
+Missilkrysseren er sterkere enn slagskipet og koster 240 poeng mot 140. Den har fire oppgaver:
+
+- **Missiler:** Én gang per runde sender den to missiler mot et synlig mål på land eller til havs, inntil fire felt unna. Grunnsjansen for treff er 60 % per missil, og hvert treff gir 2 i skade. Krysseren blir ikke truffet tilbake. Det koster to felt bevegelse, og den kan flytte seg både før og etter. Klikk på målet eller trykk `S`.
+- **Vanlig angrep** på naboruten, som slagskipet. Det kan gjøres i samme runde som missilene, hvis den har bevegelse igjen.
+- **Luftvern:** Den skyter på fiendtlige fly innen tre felt, med tre skudd per runde, på samme måte som et SAM-batteri.
+- **Ubåtjakt:** Den oppdager ubåter på to felt, som en destroyer.
+
+Missilene kan ikke treffe fly i lufta, og ikke ødelegge forsvarsverk eller festningsnivåer.
 
 ## Forskning
 
@@ -441,6 +478,7 @@ Du forsker på én teknologi om gangen. Hver runde får du:
 | Motorisering | 150 | Masseproduksjon | Infanteri går tre felt, panser og generaler seks |
 | Haubitser | 160 | Riflede løp | Artilleri skyter fire felt |
 | Skipskanoner | 180 | Masseproduksjon | Slagskip |
+| Styrte missiler | 240 | Masseproduksjon og Luftvernraketter | Missilkryssere |
 
 ## Forekomster
 
@@ -454,9 +492,16 @@ Forekomster ligger spredt på land. Du sikrer dem ved å gå over dem med infant
 
 ## Motstanderne
 
-Gulriket, Purpurligaen og Den hvite pakt følger de samme reglene som deg og ser ikke gjennom krigståka. De kjemper også mot hverandre.
+Gulriket, Purpurligaen og Den hvite pakt følger de samme reglene for bevegelse og kamp som deg og ser ikke gjennom krigståka. De kjemper også mot hverandre.
 
-Vanskelighetsgraden endrer bare hvor mye byene deres produserer: 75 % på lett, 100 % på normal og 130 % på hard.
+| Motstand | Produksjon i byene deres | Andre fordeler | Spillestil |
+|---|---|---|---|
+| Lett | 75 % | Ingen | Enkel |
+| Normal | 100 % | Ingen | Full |
+| Hard | 130 % | Ingen | Full |
+| Brutal | 170 % | 50 % raskere forskning. Starter med to infanterienheter og en panser ekstra | Full |
+
+Med full spillestil samler motstanderne tropper før de angriper, velger mål etter hva angrepet er verdt og sjansen for å lykkes, trekker skadde enheter tilbake for reparasjon, vokter utsatte byer og seiler skip ut av havner som er truet fra land.
 
 ## Tips
 
@@ -510,6 +555,8 @@ Nesten alle tallene i dette dokumentet står øverst i `motor.gd`:
 | `DUG`, `GUN` | Befesting og artilleriets treffsjanse |
 | `HILL_HIT`, `HIGH_MV` | Fjell |
 | `RIVER_HIT`, `RIVER_MV` | Elver |
+| `BOG_HIT`, `BOG` | Myr: ulempen i forsvar og hvor mye det er av den |
+| `PORT` | Skip i havn når landenheter angriper |
 | `ROAD`, `ROAD_MV`, `RAIL`, `RAIL_MV` | Vei og jernbane |
 | `INDUSTRY`, `IND_GAIN` | Industri |
 | `WALL`, `WALL_HIT`, `WALL_STORM` | Forsvarsverk |
@@ -517,7 +564,7 @@ Nesten alle tallene i dette dokumentet står øverst i `motor.gd`:
 | `BARRACKS`, `DRILL` | Kaserne |
 | `GENERAL`, `GRADES` | Generaler |
 | `SAM`, `SITE`, `BOMB_HIT`, `BOMB_RISK` | Luftvern, stasjoner og bombing |
-| `SIZES`, `DIFF`, `WIN_SHARE` | Kartstørrelser, vanskelighetsgrad og seierskrav |
+| `SIZES`, `DIFF`, `BRUTAL`, `WIN_SHARE` | Kartstørrelser, vanskelighetsgrad og seierskrav |
 
 Hjelpeteksten i spillet henter de fleste tallene derfra. Denne filen må oppdateres for hånd.
 
@@ -572,7 +619,7 @@ Fasittesten spiller 16 partier på nytt og sammenligner tilstanden etter hvert t
 .\start.cmd --headless res://test/spor.tscn -- res://test/spor.txt 1 6
 ```
 
-Fasiten er laget med den første utgaven av spillet, før fjellhøyder, elver, jernbane og festninger. Testen slår derfor av disse. Endrer du grunnreglene med vilje, vil den vise avvik. Det finnes ikke noe verktøy for å lage en ny fasit.
+Fasiten er laget med den første utgaven av spillet, før blant annet fjellhøyder, elver, myr, jernbane, festninger og missilkryssere. Testen slår derfor av disse og bruker den enkle spillestilen. Endrer du grunnreglene med vilje, vil den vise avvik. Det finnes ikke noe verktøy for å lage en ny fasit.
 
 ### Lage en egen .exe
 

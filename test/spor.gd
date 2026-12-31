@@ -95,11 +95,14 @@ func _ready() -> void:
 
 func parti(o: Dictionary, fasit: PackedStringArray) -> void:
 	for f in ["rivals", "seed"]: o[f] = int(o[f])
-	KI.jernbane = false # fasiten er laget før jernbane, festninger, elver, fjellhøyder, torpedobombere og overvåkingsfly kom
+	KI.jernbane = false # fasiten er laget før jernbane, festninger, elver, fjellhøyder, torpedobombere, overvåkingsfly, myr, missilkryssere og den smartere datamotstanderen kom
 	KI.festninger = false
 	KI.nye_fly = false
-	for t in ["torpedo", "recon"]: Motor.TYPES.erase(t)
-	for t in ["torpedo", "overvak"]: Motor.TECHS.erase(t)
+	KI.enkle = [0, 1, 2, 3]
+	for t in ["torpedo", "recon", "cruiser"]: Motor.TYPES.erase(t)
+	for t in ["torpedo", "overvak", "missil"]: Motor.TECHS.erase(t)
+	Motor.PORT = { hit = 0.0, dmg = 1, own = 99 }
+	o.myr = false
 	o.elver = false
 	o["høyder"] = false
 	Motor.create(o)

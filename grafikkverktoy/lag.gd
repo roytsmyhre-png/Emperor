@@ -2,7 +2,7 @@ extends Node
 ## Bygger 3D-modellene, tar bilde av dem og lagrer resultatet i ../grafikk. Kjøres slik:
 ## godot --path grafikkverktoy --rendering-method forward_plus -- [enheter] [skog] [fjell] [plakat] [bare=navn,navn] [ut=mappe]
 
-const REKKEFØLGE := ["army", "tank", "artillery", "general", "radar", "airfield", "sam", "fortress", "fortress2", "fortress3", "fighter", "bomber", "patrol", "transport", "destroyer", "sub", "carrier", "battleship", "by1", "by2", "by3", "mur1", "mur2", "mur3", "wall", "bags", "barracks", "industry", "road", "rail", "obs", "jern", "olje", "torpedo", "recon"]
+const REKKEFØLGE := ["army", "tank", "artillery", "general", "radar", "airfield", "sam", "fortress", "fortress2", "fortress3", "fighter", "bomber", "patrol", "transport", "destroyer", "sub", "carrier", "battleship", "by1", "by2", "by3", "mur1", "mur2", "mur3", "wall", "bags", "barracks", "industry", "road", "rail", "obs", "jern", "olje", "torpedo", "recon", "cruiser"]
 const KOLONNER := 7   ## Som i figurer.gd
 const CELLE := 192
 const FARGER := ["#6f6d68", "#a02a1f", "#c1932a", "#6d3492", "#c4ccd2"] ## Nøytral og de fire rikene, dempet
@@ -163,16 +163,17 @@ func enheter(bare: PackedStringArray) -> void:
 			tavler[o].blit_rect(sett_sammen(b, sk), Rect2i(0, 0, CELLE, CELLE), Vector2i(k % KOLONNER, k / KOLONNER) * CELLE)
 	for o in 5: tavler[o].save_webp(ut + "figurer%d.webp" % o, true, 0.92)
 
-func skog() -> void: ## 12 ruter med skog og 8 med kratt, 96 x 96 enheter hver
+func skog() -> void: ## 12 ruter med skog, 8 med kratt og 4 med myr, 96 x 96 enheter hver
 	var tavle := Image.create_empty(CELLE * 8, CELLE * 3, false, Image.FORMAT_RGBA8)
 	sikt(Vector3.ZERO, 96, Vector2i.ONE * CELLE * 4)
 	kam.position.y += 0
-	for k in 20:
+	for k in 24:
 		tøm()
 		var m := Modeller.new()
 		verden.add_child(m)
 		if k < 12: m.skog(k)
-		else: m.kratt(k - 12)
+		elif k < 20: m.kratt(k - 12)
+		else: m.myr(k - 20)
 		var b := await knips()
 		b.convert(Image.FORMAT_RGBA8)
 		b.resize(CELLE, CELLE, Image.INTERPOLATE_LANCZOS)

@@ -456,6 +456,29 @@ func _carrier() -> void:
 				boks(Vector3(1, 1.6, 0.2), Vector3(-3.4, 0, 0), merke()))
 		flagg(Vector3(-32, 11, 8), 9, 6))
 
+func _cruiser() -> void: ## moderne skrog med rutekastere, skrå rakettramper og stor radar
+	til_sjøs(func() -> void:
+		var mørk := stoff(Color("#1b1e21"), 0.8)
+		skrog(67, 8, 7, grå(), stoff(Color("#3d4043"), 0.92))
+		skipstårn(Vector3(24, 8.4, 0), 2.9, 1, 9)
+		boks(Vector3(9, 1.6, 9), Vector3(15.5, 7.2, 0), grå()) # luker for utskyting rett opp
+		for x in 3: for z in 3: boks(Vector3(2.1, 0.3, 2.1), Vector3(12.8 + x * 2.7, 8.8, -2.7 + z * 2.7), mørk)
+		bro(Vector3(4.5, 7, 0), Vector3(12, 7, 12))
+		bro(Vector3(4, 14, 0), Vector3(8, 5.5, 9))
+		for z in [-4.6, 4.6]: boks(Vector3(4.4, 3.6, 0.4), Vector3(4, 15, z), stoff(Color("#8b9196"), 0.5)) # faste radarflater
+		plate([Vector2(-2.4, 0), Vector2(-0.9, 13), Vector2(0.9, 13), Vector2(2.4, 0)], -1.4, 1.4, grå())
+		mast(Vector3(2.5, 19, 0), 16)
+		boks(Vector3(1, 3.6, 9), Vector3(2.5, 27, 0), stål(), Vector3(0, 0.5, 0.12))
+		skorstein(Vector3(-5.5, 7, 0), 3, 11)
+		for z in [-1, 1]: # to ramper med store missiler på hver side
+			for x in [-10.5, -17.5]:
+				i_gruppe(Vector3(x, 7.4, z * 4.4), 0, func() -> void:
+					stang(Vector3(-1, 0, 0), Vector3(2.6, 4.6, 0), 0.9, stål())
+					rakett(Vector3(-4.5, 1.8, 0), Vector3(0.84, 0.54, 0), 15))
+		boks(Vector3(7, 4.5, 8), Vector3(-24, 7, 0), grå())
+		skipstårn(Vector3(-24, 11.5, 0), 1.9, 2, 4, PI, 0.4)
+		flagg(Vector3(-33, 7, 0), 12, 8))
+
 func _battleship() -> void:
 	til_sjøs(func() -> void:
 		skrog(65, 9, 7.5, grå(), dekk_tre())
@@ -756,3 +779,27 @@ func kratt(k: int) -> void:
 				var n := Vector3(rng.randfn(), absf(rng.randfn()), rng.randfn()).normalized()
 				l.append([p + n * rng.randf_range(2.2, 3.4), n, 0.9, Color("#464c28").lightened(rng.randf() * 0.1), n])
 	if l: løv(l, bladstoff())
+
+func myr(k: int) -> void: ## siv, starr og et og annet dødt tre
+	rng.seed = 1700 + k
+	her = self
+	var l: Array = []
+	for f in 9 + k * 2:
+		var p := Vector3(rng.randf_range(-28, 28), 0, rng.randf_range(-40, 40))
+		var høy := rng.randf_range(3.5, 7.5)
+		for j in rng.randi_range(9, 18):
+			var a := p + Vector3(rng.randfn(), 0, rng.randfn()) * 1.5
+			var b := a + Vector3(rng.randfn() * 0.9, høy * rng.randf_range(0.6, 1.0), rng.randfn() * 0.9)
+			stang(a, b, 0.24, stoff([Color("#6b6338"), Color("#4d5129"), Color("#7a6c43")][j % 3], 0.95), 0.06)
+			if j % 6 == 0: stang(b, b + Vector3(0, 1.5, 0), 0.42, stoff(Color("#3a2618"), 0.95))
+		for j in 14:
+			var n := Vector3(rng.randfn(), absf(rng.randfn()) * 0.6, rng.randfn()).normalized()
+			l.append([p + n * rng.randf_range(1.2, 2.4), n, 0.8, Color("#4c4d25").lightened(rng.randf() * 0.08), n])
+	if k % 2 == 0:
+		var p := Vector3(rng.randf_range(-16, 16), 0, rng.randf_range(-12, 20))
+		var ved := stoff(Color("#5d564b"), 0.95)
+		stang(p, p + Vector3(1.5, 17, 0), 1.1, ved, 0.35)
+		for q: Array in [[7, Vector3(6, 5, 2)], [10, Vector3(-5, 4.5, -1)], [12.5, Vector3(3.5, 4, -3)]]:
+			var fra := p + Vector3(q[0] * 0.088, q[0], 0)
+			stang(fra, fra + q[1], 0.5, ved, 0.12)
+	løv(l, bladstoff())
