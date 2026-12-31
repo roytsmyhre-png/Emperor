@@ -50,6 +50,35 @@ func _army() -> void:
 		soldat(Vector3(-8, 0, -4), -0.5)
 		soldat(Vector3(6, 0, 3), -0.7, true))
 
+func _spy() -> void: ## mann i mørk frakk og hatt, med pistol og koffert
+	i_gruppe(Vector3(-2, 0, 4), -0.55, func() -> void:
+		her.scale = Vector3.ONE * 1.62
+		var frakk := lakk(Color("#34363a"), 0.4)
+		var bukse := stoff(Color("#1d1e21"), 0.95)
+		var hud := stoff(Color("#a67c5e"), 0.8)
+		stang(Vector3(2.4, 1, -1.8), Vector3(0, 12, -1.2), 1.3, bukse, 1.7)
+		stang(Vector3(-2.6, 1, 1.8), Vector3(0, 12, 1.2), 1.3, bukse, 1.7)
+		boks(Vector3(4.4, 1.8, 2.4), Vector3(3.0, 0, -1.8), gummi())
+		boks(Vector3(4.4, 1.8, 2.4), Vector3(-2.0, 0, 1.8), gummi())
+		loft([ellv(5.5, 4.3, 5.0), ellv(12, 3.0, 3.8), ellv(17, 2.7, 3.7), ellv(22, 3.1, 4.6), ellv(24.4, 1.9, 2.6)], frakk, true)
+		søyle(3.15, 3.15, 1.0, Vector3(0, 13, 0), stoff(Color("#0f0f10"), 0.6)) # belte
+		loft([ellv(22.6, 3.3, 3.9), ellv(25.4, 2.5, 2.9)], frakk, true) # oppslått krage
+		loft([ellv(23.4, 2.7, 3.2), ellv(24.8, 2.5, 3.0)], merke(), true) # skjerf i spillerens farge
+		kule(2.1, Vector3(0.4, 26.8, 0), hud)
+		søyle(4.3, 4.1, 0.5, Vector3(0.3, 28.0, 0), stoff(Color("#1a1b1e"), 0.9)) # hatt
+		søyle(2.7, 2.3, 2.7, Vector3(0.1, 28.4, 0), stoff(Color("#1a1b1e"), 0.9))
+		søyle(2.76, 2.7, 0.8, Vector3(0.1, 28.5, 0), merke())
+		var h1 := Vector3(5.6, 18.2, -2.4)
+		var h2 := Vector3(1.6, 10.6, 6.0)
+		stang(Vector3(0, 21.8, -4.2), h1, 1.3, frakk)
+		stang(Vector3(0, 21.8, 4.2), h2, 1.3, frakk)
+		kule(1.0, h1, hud)
+		kule(1.0, h2, hud)
+		stang(h1, h1 + Vector3(4.6, 0.4, 0), 0.5, stål()) # pistol med lyddemper
+		stang(h1 + Vector3(4.2, 0.4, 0), h1 + Vector3(7.4, 0.6, 0), 0.75, gummi())
+		boks(Vector3(6.4, 4.6, 2.4), h2 + Vector3(0, -5.6, 0), stoff(Color("#4a2f1c"), 0.6)) # koffert
+		boks(Vector3(1.4, 0.7, 2.6), h2 + Vector3(1.8, -2.6, 0), stål(Color("#9a8a55"))))
+
 func belte(z: float, L: float, h: float, b: float) -> void:
 	var p := []
 	for k in 9: p.append(Vector2(L / 2 - h / 2 + sin(PI * k / 8) * h / 2, h / 2 + cos(PI * k / 8) * h / 2))

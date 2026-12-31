@@ -17,6 +17,7 @@ var TYPES: Dictionary[String, Enhetstype] = {
 	"tank": Enhetstype.new({ n = "Panser", cost = 45, hp = 3, mv = 4, troop = true, pow = 0.1, d = "Går dobbelt så langt som infanteri, tåler mer og treffer oftere. Kan innta byer, sikre forekomster og befeste seg." }),
 	"artillery": Enhetstype.new({ n = "Artilleri", cost = 40, hp = 1, mv = 1, shots = 2, d = "Skyter to salver på avstand uten å bli truffet tilbake. Sårbart hvis fienden når fram." }),
 	"general": Enhetstype.new({ n = "General", cost = 60, hp = 2, mv = 4, bar = true, d = "Rekrutteres i byer med kaserne. Gir alle andre vennlige enheter i nærheten økt kampkraft. Rekkevidden øker med graden. Kan ikke angripe selv." }),
+	"spy": Enhetstype.new({ n = "Infiltratør", cost = 45, hp = 1, mv = 3, sight = 3, stealth = true, d = "Usynlig for alle andre enn fiendens infiltratører. Avdekker kartet og saboterer radarstasjoner, SAM-batterier, flyplasser og festninger fra naboruten. Kan bli oppdaget nær fienden. Blir bedre med erfaring." }),
 	"patrol": Enhetstype.new({ n = "Patruljebåt", cost = 30, hp = 2, mv = 6, dom = SEA, sight = 3, d = "Rask speider til havs." }),
 	"transport": Enhetstype.new({ n = "Transport", cost = 50, hp = 3, mv = 4, dom = SEA, cap = 6, carries = LAND, d = "Frakter 6 landenheter. Kan ikke angripe." }),
 	"fighter": Enhetstype.new({ n = "Jagerfly", cost = 40, hp = 2, mv = 10, dom = AIR, sight = 3, fuel = 20, tech = "fly", d = "Drivstoff til 20 felt. Må lande i egen by, på flyplass eller på hangarskip." }),
@@ -86,6 +87,8 @@ const SAM := { range = 3, shots = 3, hit = 0.5 }
 const SITE := 8
 const BOMB_HIT := 0.6
 const BOMB_RISK := 0.5
+## Infiltratør: sjansen for å forbli skjult og for å lykkes med sabotasje, og hva hver rang gir i tillegg. Den kan bli oppdaget når en fiende er innen near felt.
+const SPY := { hide = 0.5, sab = 0.35, rank = 0.15, near = 2 }
 ## Pris per rute vei, etter terreng. Mellom to ruter med vei koster et steg ROAD_MV i stedet for 1.
 const ROAD := [0, 4, 8, 16, 12]
 const ROAD_MV := 0.5
@@ -594,7 +597,7 @@ func fra_ordbok(q: Dictionary) -> void:
 
 # ---------- Enheter ----------
 func drills(t: String) -> bool:
-	return TYPES[t].dom == LAND and not TYPES[t].fixed and not TYPES[t].bar
+	return TYPES[t].dom == LAND and not TYPES[t].fixed and not TYPES[t].bar and not TYPES[t].stealth
 
 func max_hp(u: Enhet) -> int:
 	return u.T.hp + u.drill
@@ -810,6 +813,8 @@ func sees(p: int, u: Enhet) -> bool:
 	if u.o == p: return true
 	if dirty[p] or vis[p] == null: look(p)
 	if not vis[p][u.y * W + u.x]: return false
+	if u.T.stealth: # bare den som har avslørt den, eller som har egne infiltratører i nærheten
+		return u.expo & (1 << p) != 0 or units.any(func(w: Enhet) -> bool: return w.T.stealth and w.o == p and dist(w, u) <= sight(w))
 	if u.t != "sub" or city[u.y * W + u.x]: return true
 	for w in units:
 		if w.o == p and dist(w, u) <= (2 if w.T.sonar else 1): return true
@@ -965,7 +970,7 @@ func _build_road(c: By) -> void:
 			pave(i, o, kind)
 			l.pop_front()
 			continue
-		if at(i).any(func(u: Enhet) -> bool: return u.o != o):
+		if at(i).any(func(u: Enhet) -> bool: return u.o != o) and not _vik(o, i, false):
 			c.work = minf(c.work, price)
 			noter(o, "%s fra %s er stanset av fiender." % [hva, c.name], i % W, i / W, "bad")
 			break
@@ -985,6 +990,7 @@ func _build_road(c: By) -> void:
 func can_hit(u: Enhet, foe: Enhet, i: int) -> bool:
 	var land := ter[i] > 0
 	if u.T.troop: return land
+	if u.T.stealth: return foe.T.stealth # bare mot andre infiltratører
 	match u.t:
 		"transport", "artillery", "general": return false # artilleri skyter i stedet, se shoot
 		"recon": return false
@@ -994,6 +1000,7 @@ func can_hit(u: Enhet, foe: Enhet, i: int) -> bool:
 	return true
 
 func _worth(u: Enhet) -> float:
+	if u.T.stealth: return 0.001 * u.hp # forsvarer aldri ruten når andre kan
 	return u.hp * u.T.dmg * (1 + 4 * power(u)) * (1.5 if u.dug else 1.0)
 
 ## Om foe er et skip i en by og u angriper fra land
@@ -1290,6 +1297,104 @@ func bomb_city(u: Enhet, i: int, what: String) -> Dictionary:
 	credit(ours, 3 if won else 1)
 	return { ok = true, fight = true, won = won }
 
+# ---------- Infiltratører ----------
+func hide_chance(u: Enhet) -> float:
+	return SPY.hide + SPY.rank * level(u)
+
+func sabotage_chance(u: Enhet) -> float:
+	return SPY.sab + SPY.rank * level(u)
+
+## Stasjonen eller festningen infiltratøren kan sabotere i naboruten i, ellers null
+func sabotage_target(u: Enhet, i: int) -> Enhet:
+	if not u.T.stealth or u.on or u.bombed or u.mv <= 0 or dist(u, pos(i)) != 1: return null
+	var best: Enhet = null
+	for v in foes_seen(u.o, i):
+		if v.T.fixed and (not best or v.T.cost > best.T.cost): best = v
+	return best
+
+func sabotages(u: Enhet) -> Array:
+	var out := []
+	for i in nabo[idx(u.x, u.y)]:
+		var foe := sabotage_target(u, i)
+		if foe: out.append({ i = i, foe = foe, chance = sabotage_chance(u) })
+	return out
+
+## Ett forsøk per runde, og resten av bevegelsen går med. Treffet rammer bare installasjonen, ikke de andre enhetene i ruten.
+func sabotage(u: Enhet, i: int) -> Dictionary:
+	var foe := sabotage_target(u, i) if not over else null
+	if not foe: return _nei("Ingen installasjon å sabotere der.")
+	var o := foe.o
+	var x := foe.x
+	var y := foe.y
+	var hva := low(foe.navn())
+	var won := rnd() < sabotage_chance(u)
+	var skjult := rnd() < hide_chance(u)
+	u.bombed = 1
+	u.mv = 0
+	u.ord = ""
+	var did := "Sabotasjen mislyktes"
+	if won:
+		fx.append({ x = x, y = y, a = u.t, d = "", mot = o, seen = _synlig_for(i) })
+		if foe.lvl > 1:
+			foe.lvl -= 1
+			did = "Festningen er sabotert, nå nivå %d" % foe.lvl
+			touch()
+		else:
+			did = "%s er ødelagt av sabotasje" % foe.T.n
+			players[u.o].kills += 1 + foe.hold.size()
+			kill(foe)
+	if not skjult: _expose(u, 1 << o)
+	noter(u.o, "%s.%s" % [did, "" if skjult else " Infiltratøren er avslørt."], x, y, "good" if won else "bad" if not skjult else "")
+	if won or not skjult:
+		noter(o, "%s.%s" % [did if won else "Forsøk på sabotasje mot %s" % hva, " Ingen så hvem som gjorde det." if skjult else " Infiltratøren fra %s er avslørt." % players[u.o].name], x, y, "bad" if won else "good")
+		if players[o].human and not players[cur].human:
+			battles.append({ a = -1 if skjult else u.o, at = "" if skjult else u.t, d = o, dt = foe.t, city = -1, x = x, y = y, win = "a" if won else "d", text = did })
+	grant(u, 3 if won else 1)
+	look(u.o)
+	return { ok = true, won = won, hidden = skjult }
+
+func _expose(u: Enhet, hvem: int) -> void:
+	u.expo |= hvem
+	versjon += 1
+
+## Ved slutten av runden kan fiender i nærheten oppdage infiltratøren. Den er da synlig for dem til eierens neste runde. Den som klarer seg, får erfaring.
+func _patrulje(p: int) -> void:
+	for u: Enhet in units.filter(func(v: Enhet) -> bool: return v.o == p and v.T.stealth and not v.on and not v.bombed):
+		var c: By = city[idx(u.x, u.y)]
+		if c and c.owner == p: continue
+		var hvem := 0
+		for v in units:
+			if v.o != p and not v.on and dist(v, u) <= SPY.near: hvem |= 1 << v.o
+		for k in cities:
+			if k.owner >= 0 and k.owner != p and dist(k, u) <= SPY.near: hvem |= 1 << k.owner
+		if not hvem: continue
+		if rnd() < hide_chance(u):
+			grant(u, 1)
+			continue
+		_expose(u, hvem)
+		noter(p, "Infiltratøren er oppdaget av fienden!", u.x, u.y, "bad")
+		for q in players.size():
+			if hvem & (1 << q): noter(q, "En infiltratør fra %s er oppdaget!" % players[p].name, u.x, u.y, "bad")
+
+## Skjulte infiltratører i ruten viker for spilleren p som vil inn i den. Med test må de klare å forbli skjult.
+## Returnerer true når ruten er fri. De som ikke slipper unna, er avslørt.
+func _vik(p: int, i: int, test: bool) -> bool:
+	for v: Enhet in grid[i].duplicate():
+		if v.o == p: continue
+		if not v.T.stealth or sees(p, v): return false
+		var ut := -1
+		if not test or rnd() < hide_chance(v):
+			for j in nabo[i]:
+				if walkable(j) and not city[j] and not grid[j]:
+					ut = j
+					break
+		if ut < 0:
+			_expose(v, 1 << p)
+			return false
+		_place(v, ut % W, ut / W)
+		noter(v.o, "Infiltratøren trakk seg unna %s." % players[p].name, v.x, v.y)
+	return true
+
 ## Fiendtlige SAM-batterier og missilkryssere skyter på et fly i lufta. Returnerer true hvis det ble skutt ned.
 func flak(u: Enhet) -> bool:
 	var i := idx(u.x, u.y)
@@ -1390,7 +1495,10 @@ func step(u: Enhet, x: int, y: int) -> Dictionary:
 	var T := u.T
 	var c: By = city[i]
 	var t := ter[i]
-	if at(i).any(func(v: Enhet) -> bool: return v.o != u.o):
+	var møter := at(i).any(func(v: Enhet) -> bool: return v.o != u.o)
+	if møter and at(i).all(func(v: Enhet) -> bool: return v.T.stealth and not sees(u.o, v)): # den vet ikke at noen er der
+		møter = T.dom != SEA and (not c or c.owner == u.o or T.troop) and not full(u, i) and high[i] < PEAK and not _vik(u.o, i, T.dom != AIR)
+	if møter:
 		var foe := defender(i, u)
 		if not can_hit(u, foe, i): return _nei("%s kan ikke angripe her." % T.n)
 		if T.dom == AIR and u.fuel <= 0: return _nei("Tom for drivstoff.")
@@ -1600,6 +1708,9 @@ func follow(u: Enhet) -> String:
 		var goto := u.ord == "goto"
 		var mx := u.ord_x
 		var my := u.ord_y
+		if goto and inside(mx, my) and sabotage_target(u, idx(mx, my)):
+			u.ord = ""
+			return "Installasjonen er innen rekkevidde for sabotasje."
 		if goto and inside(mx, my) and (target(u, idx(mx, my)) or breach(u, idx(mx, my))):
 			u.ord = ""
 			return "Målet er innen skuddhold."
@@ -1712,6 +1823,7 @@ func _place_site(c: By) -> void:
 		c.site = {}
 		c.prod = back if can_build(c, back) else "army"
 		return
+	_vik(o, i, false)
 	if not (ter[i] > 0 and not city[i] and at(i).size() < STACK and at(i).all(func(u: Enhet) -> bool: return u.o == o)):
 		c.work = cost(c)
 		noter(o, "%s fra %s venter. Ruten er opptatt." % [TYPES[t].n, c.name], i % W, i / W, "bad")
@@ -1757,6 +1869,7 @@ func begin_turn(p: int) -> void:
 		if u.hp < hel and (c or u.mv >= max_mv(u)): u.hp = mini(hel, u.hp + (2 if c else 1))
 		u.mv = max_mv(u) + minf(0, u.mv)
 		u.bombed = 0
+		u.expo = 0
 		if u.T.aa: u.sh = SAM.shots
 		if u.T.fuel and (u.on or c): u.fuel = u.T.fuel
 		if u.ord == "skip": u.ord = ""
@@ -1813,6 +1926,7 @@ func _finish_turn(p: int) -> void:
 		fx.append({ x = u.x, y = u.y, a = "styrt", d = u.t, mot = -1, seen = _synlig_for(idx(u.x, u.y)) })
 		noter(p, "%s styrtet uten drivstoff." % u.T.n, u.x, u.y, "bad")
 		kill(u)
+	_patrulje(p)
 
 ## Avslutter runden for gjeldende spiller og gir turen videre
 func pass_turn() -> void:

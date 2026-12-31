@@ -99,7 +99,7 @@ func parti(o: Dictionary, fasit: PackedStringArray) -> void:
 	KI.festninger = false
 	KI.nye_fly = false
 	KI.enkle = [0, 1, 2, 3]
-	for t in ["torpedo", "recon", "cruiser"]: Motor.TYPES.erase(t)
+	for t in ["torpedo", "recon", "cruiser", "spy"]: Motor.TYPES.erase(t)
 	for t in ["torpedo", "overvak", "missil"]: Motor.TECHS.erase(t)
 	Motor.PORT = { hit = 0.0, dmg = 1, own = 99 }
 	o.myr = false

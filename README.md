@@ -23,6 +23,7 @@ Spillet er laget i Godot 4.8. All tekst i spillet er på norsk.
 - [Artilleri](#artilleri)
 - [Fly og luftvern](#fly-og-luftvern)
 - [Sjøen](#sjøen)
+- [Infiltratører](#infiltratører)
 - [Forskning](#forskning)
 - [Forekomster](#forekomster)
 - [Motstanderne](#motstanderne)
@@ -100,7 +101,7 @@ Dra for å flytte kartet, og rull for å zoome. Klikk i minikartet for å hoppe 
 | `U` | Utforsk automatisk |
 | `V` | Vakt |
 | `B` | Befest |
-| `S` | Skyt på beste mål (artilleri og missilkrysser) |
+| `S` | Skyt på beste mål (artilleri og missilkrysser), eller saboter (infiltratør) |
 | `O` | Hopp over denne runden |
 | `L` | Last om bord |
 | `C` | Sentrer kartet på valgt enhet eller by |
@@ -141,7 +142,7 @@ Den sterkeste enheten forsvarer ruten. Når landenheter angriper en by med skip 
 
 ### Synsfelt
 
-Byer og de fleste enheter ser to felt. Patruljebåt, jagerfly, SAM-batteri og missilkrysser ser tre, radarstasjon fire og overvåkingsfly seks. Fjernoptikk gir ett felt til, og to for radarstasjonen.
+Byer og de fleste enheter ser to felt. Patruljebåt, jagerfly, SAM-batteri, missilkrysser og infiltratør ser tre, radarstasjon fire og overvåkingsfly seks. Fjernoptikk gir ett felt til, og to for radarstasjonen.
 
 ## Myr
 
@@ -271,6 +272,7 @@ Byen bruker produksjonen på forskning i stedet for å bygge. Se [Forskning](#fo
 | Panser | 45 | 3 | 1 | 4 | | Som infanteri, med 10 prosentpoeng bedre kampkraft |
 | Artilleri | 40 | 1 | 1 | 1 | | Skyter på avstand uten å bli truffet tilbake |
 | General | 60 | 2 | 1 | 4 | Kaserne i byen | Støtter enheter i nærheten, kan ikke angripe |
+| Infiltratør | 45 | 1 | 1 | 3 | | Skjult for fienden, speider og saboterer. Se [Infiltratører](#infiltratører) |
 | Radarstasjon | 40 | 2 | 1 | 0 | | Ser fire felt |
 | Flyplass | 50 | 2 | 1 | 0 | Flyvning | Plass til fire fly |
 | SAM-batteri | 60 | 2 | 1 | 0 | Luftvernraketter | Skyter på fly innen tre felt |
@@ -453,6 +455,35 @@ Missilkrysseren er sterkere enn slagskipet og koster 240 poeng mot 140. Den har 
 
 Missilene kan ikke treffe fly i lufta, og ikke ødelegge forsvarsverk eller festningsnivåer.
 
+## Infiltratører
+
+Infiltratøren er usynlig for alle andre enn fiendens egne infiltratører, som ser den når den er innen synsfeltet deres. Den krever verken forskning eller kaserne. Den avdekker kartet på tre felt og kan bruke **Utforsk**.
+
+**Sabotasje:** Fra naboruten kan den angripe én fiendtlig installasjon per runde. Klikk på målet eller trykk `S`. Resten av bevegelsen går med.
+
+- Radarstasjoner, SAM-batterier og flyplasser ødelegges. Fly som står på flyplassen, går tapt.
+- Festninger mister ett nivå, og ødelegges på nivå 1.
+- Andre enheter i ruten blir ikke rammet.
+- Byer kan ikke saboteres.
+
+**Å bli oppdaget:** Infiltratøren kan bli avslørt når den saboterer, og når den står innen to felt fra en fiendtlig enhet eller by ved slutten av runden din. Blir den avslørt, kan fienden se og angripe den til neste runde begynner. Den er trygg i egne byer og om bord i skip.
+
+Begge sjansene øker med erfaringen:
+
+| Rang | Forbli skjult | Lykkes med sabotasje |
+|---|---|---|
+| Rekrutt | 50 % | 35 % |
+| Veteran | 65 % | 50 % |
+| Elite | 80 % | 65 % |
+| Legende | 95 % | 80 % |
+
+Vellykket sabotasje gir 3 erfaringspoeng, og et mislykket forsøk gir 1. Den får også 1 poeng for hver runde den holder seg skjult nær fienden.
+
+- Går en fiende inn i ruten uten å vite om infiltratøren, prøver den å trekke seg til en ledig naborute. Mislykkes det, blir den avslørt og angrepet. For fly, veibygging og nye stasjoner viker den alltid hvis det er plass.
+- Infiltratører kan angripe andre infiltratører, men ingen andre enheter. De kan ikke innta byer eller sikre forekomster.
+- Lykkes sabotasjen uten at infiltratøren blir sett, får offeret ikke vite hvem som sto bak.
+- Datamotstanderne bruker også infiltratører, bortsett fra på lett.
+
 ## Forskning
 
 Du forsker på én teknologi om gangen. Hver runde får du:
@@ -563,6 +594,7 @@ Nesten alle tallene i dette dokumentet står øverst i `motor.gd`:
 | `FORTRESS`, `FORTRESS_HIT` | Festninger. Prisen på nivå 1 står også i `TYPES` |
 | `BARRACKS`, `DRILL` | Kaserne |
 | `GENERAL`, `GRADES` | Generaler |
+| `SPY` | Infiltratører: skjuling, sabotasje og virkningen av rang |
 | `SAM`, `SITE`, `BOMB_HIT`, `BOMB_RISK` | Luftvern, stasjoner og bombing |
 | `SIZES`, `DIFF`, `BRUTAL`, `WIN_SHARE` | Kartstørrelser, vanskelighetsgrad og seierskrav |
 
@@ -619,7 +651,7 @@ Fasittesten spiller 16 partier på nytt og sammenligner tilstanden etter hvert t
 .\start.cmd --headless res://test/spor.tscn -- res://test/spor.txt 1 6
 ```
 
-Fasiten er laget med den første utgaven av spillet, før blant annet fjellhøyder, elver, myr, jernbane, festninger og missilkryssere. Testen slår derfor av disse og bruker den enkle spillestilen. Endrer du grunnreglene med vilje, vil den vise avvik. Det finnes ikke noe verktøy for å lage en ny fasit.
+Fasiten er laget med den første utgaven av spillet, før blant annet fjellhøyder, elver, myr, jernbane, festninger, missilkryssere og infiltratører. Testen slår derfor av disse og bruker den enkle spillestilen. Endrer du grunnreglene med vilje, vil den vise avvik. Det finnes ikke noe verktøy for å lage en ny fasit.
 
 ### Lage en egen .exe
 

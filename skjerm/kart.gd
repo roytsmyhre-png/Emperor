@@ -295,7 +295,7 @@ func _tegn_enheter() -> void:
 	_hver_rute(func(i: int, us: Array) -> void:
 		if Motor.city[i] and not us.has(spill.valgt): return
 		var valgt := _valgt_i(us)
-		var u: Enhet = valgt if valgt else Motor.defender(i)
+		var u: Enhet = valgt if valgt else Motor.strongest(us)
 		var luft := u.T.dom == Enhetstype.AIR
 		if luft:
 			_enheter.draw_set_transform(Vector2(u.x + 0.54, u.y + 0.88) * RUTE, 0, Vector2(1, 0.3))
@@ -369,6 +369,7 @@ func _tegn_merker() -> void:
 	if u:
 		var g: Enhet = (null if u.on else u) if u.t == "general" else Motor.leader(u)
 		if g: _sone(g.x, g.y, Motor.command(g), GRØNN) # dekningen til generalen
+		for t: Dictionary in Motor.sabotages(u): _hjørner(t.i % Motor.W, t.i / Motor.W, GUL)
 		if u.T.fixed: _sone(u.x, u.y, Motor.SAM.range if u.t == "sam" else Motor.sight(u), GUL)
 		if u.T.rounds: _sone(u.x, u.y, Motor.sight(u), GUL) # synsfeltet
 		if u.T.dom == Enhetstype.AIR:
@@ -398,7 +399,7 @@ func _enhetsmerker(i: int, us: Array) -> void:
 	if Motor.city[i] and not us.has(spill.valgt): # garnison vises som et lite merke
 		_merke(_p(x + 1, y) - Vector2(s, 0), s, str(us.size()), Figurer.MØRK, Color.WHITE)
 		return
-	var u: Enhet = valgt if valgt else Motor.defender(i)
+	var u: Enhet = valgt if valgt else Motor.strongest(us)
 	for k in Motor.level(u):
 		var a := _p(x + 0.72, y + 0.05 + k * 0.115)
 		var w := z * 0.23

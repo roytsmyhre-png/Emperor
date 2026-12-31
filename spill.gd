@@ -529,8 +529,17 @@ func bomb(u: Enhet, i: int, hva: String) -> void:
 	toast(r.why if not r.ok else _siste_hendelse().text)
 	if r.ok: _etter(u)
 
+func saboter(u: Enhet, i: int) -> void:
+	if opptatt or not Motor.by_id(u.id): return
+	var r := Motor.sabotage(u, i)
+	toast(r.why if not r.ok else _siste_hendelse().text)
+	if r.ok: _etter(u)
+
 ## Artilleri mot en rute. Står både garnison og forsvarsverk der, må spilleren velge. Returnerer false uten mål.
 func _sikt(u: Enhet, i: int) -> bool:
+	if Motor.sabotage_target(u, i):
+		saboter(u, i)
+		return true
 	var foe := Motor.target(u, i)
 	var mur := Motor.breach(u, i)
 	if foe and mur: toast("Velg i panelet om du vil skyte på %s." % ("garnisonen eller forsvarsverket" if mur is By else "enhetene eller festningen"))
@@ -648,9 +657,11 @@ func utfør(a: String) -> void:
 		"shoot":
 			var t := Motor.targets(u)
 			var w := Motor.breaches(u)
-			if t: skyt(u, t[0].i)
+			var sab := Motor.sabotages(u)
+			if sab: saboter(u, sab[0].i)
+			elif t: skyt(u, t[0].i)
 			elif w: beleir(u, w[0].i)
-			else: toast("Ingen mål innen skuddhold." if u.t == "artillery" else "Missilene er brukt, eller målet er for langt unna." if u.T.missile else "Bare artilleri og missilkryssere kan skyte på avstand.")
+			else: toast("Ingen installasjon å sabotere på naborutene." if u.T.stealth else "Ingen mål innen skuddhold." if u.t == "artillery" else "Missilene er brukt, eller målet er for langt unna." if u.T.missile else "Bare artilleri og missilkryssere kan skyte på avstand.")
 		"explore":
 			u.ord = "explore"
 			var fra := Vector2i(u.x, u.y)
@@ -792,7 +803,8 @@ func beskriv(x: int, y: int) -> String:
 			if Motor.in_port(u, f, i): ut.append("Skip i by er svake mot landenheter")
 			if m: ut.append("%s: %s" % ["Missiler" if u.T.missile else "Artilleri", skudd(u, m, i)])
 			elif u.t == "artillery": ut.append("Ikke innen skuddhold")
-			if u.t != "artillery": ut.append("Vinnersjanse %s" % pct(Motor.odds(u, f, i)) if Motor.can_hit(u, f, i) else "Kan ikke angripes av denne enheten")
+			if Motor.sabotage_target(u, i): ut.append("Sjanse for sabotasje %s" % pct(Motor.sabotage_chance(u)))
+			elif u.t != "artillery": ut.append("Vinnersjanse %s" % pct(Motor.odds(u, f, i)) if Motor.can_hit(u, f, i) else "Kan ikke angripes av denne enheten")
 			return " · ".join(ut)
 	if u and u.T.troop and c and c.owner != ME and P.mem.get(c.id, -1) != ME: ut.append("Sjanse for å innta %s" % pct(Motor.storm_chance(c, u, mur)))
 	return " · ".join(ut)

@@ -137,7 +137,7 @@ func _side(o: int, t: String, by: String) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_child(Stil.tittel("Nøytral" if o < 0 else "Du" if o == Spill.ME else Motor.players[o].name, 20))
+	v.add_child(Stil.tittel(("Nøytral" if t or by else "Ukjent") if o < 0 else "Du" if o == Spill.ME else Motor.players[o].name, 20))
 	v.add_child(Stil.tekst(Motor.TYPES[t].n if t else by if by else "Ukjent enhet", 13))
 	h.add_child(v)
 	return h
@@ -304,6 +304,8 @@ func hjelp() -> void:
 		"[b]Torpedobombere[/b] krever Flytorpedoer. De angriper skip til havs fra naboruten, én gang per runde, og gjør %d i skade per treff. Som bombefly har de halv risiko for å bli truffet når de angriper. De kan ikke angripe noe på land, i byer eller i luften." % T.torpedo.sea_dmg,
 		"[b]Overvåkingsfly[/b] krever Langdistansefly. De ser %d felt og kan være i luften i inntil %d runder på rad, uansett hvor langt de flyr. Flyet må ha landet i egen by eller på flyplass før den siste runden avsluttes, ellers styrter det. Setter du det på vakt, får du beskjed når det må snu. Flyet er ubevæpnet." % [T.recon.sight, T.recon.fuel],
 		"[b]Radarstasjoner og SAM-batterier[/b] bygges i en by og plasseres på en rute inntil %d felt unna. De kan ikke flyttes, forsvarer seg som infanteri og teller som en enhet i ruten. Radaren ser dobbelt så langt som vanlige enheter. SAM krever forskning og skyter av seg selv på fiendtlige fly som flyr innen %d felt, inntil %d ganger per runde med %s treffsjanse. Røde rammer viser kjente fiendtlige batterier når du har valgt et fly." % [M.SITE, M.SAM.range, M.SAM.shots, Spill.pct(M.SAM.hit)],
+		"[b]Infiltratører[/b] er usynlige for alle andre enn fiendens egne infiltratører, som ser dem innen %d felt. De avdekker kartet og kan sabotere én installasjon på naboruten per runde: radarstasjoner, SAM-batterier og flyplasser ødelegges, mens festninger mister ett nivå. En fersk infiltratør lykkes i %s av forsøkene, og hver rang gir %s mer." % [T.spy.sight, Spill.pct(M.SPY.sab), pp.call(M.SPY.rank)],
+		"[b]Å bli oppdaget.[/b] Står infiltratøren innen %d felt fra en fiendtlig enhet eller by når du avslutter runden, eller saboterer den noe, er sjansen for å forbli skjult %s, og %s mer for hver rang. Mislykkes det, kan fienden se og angripe den til neste runde. Å holde seg skjult nær fienden gir 1 erfaringspoeng, og vellykket sabotasje gir 3. Går en fiende inn i ruten, prøver infiltratøren å trekke seg unna." % [M.SPY.near, Spill.pct(M.SPY.hide), pp.call(M.SPY.rank)],
 		"[b]Forekomster[/b] sikres ved at infanteri eller panser går over dem. [b]Skog, fjell og byer[/b] gir forsvareren en fordel. Skadde enheter repareres raskest i byer.",
 		"[b]Motstand.[/b] Byene til motstanderne produserer %s på lett, %s på normal, %s på hard og %s på brutal. På lett spiller de også enklere. På brutal forsker de %s raskere og starter med to infanterienheter og en panser ekstra." % [Spill.pct(M.DIFF.lett), Spill.pct(M.DIFF.normal), Spill.pct(M.DIFF.hard), Spill.pct(M.DIFF.brutal), Spill.pct(M.BRUTAL.science - 1)],
 		"[b]Ny runde.[/b] Har de andre angrepet deg, eller har du sett dem kjempe, får du først en liste over kampene med resultat. Du finner den igjen i oversikten (Esc). Byer som nettopp er ferdige, vises først, én om gangen. Velg ny produksjon eller fortsett med den samme. Deretter får enhetene fokus.",
@@ -312,7 +314,7 @@ func hjelp() -> void:
 	for a: String in avsnitt: l.append(Stil.rik(a))
 	l.append(Stil.undertittel("Styring"))
 	l.append(Stil.rik("Klikk en enhet for å velge den, klikk et felt for å sende den dit. Bruk Gå til eller høyreklikk når målet er en egen by eller enhet. Dra for å flytte kartet, rull for å zoome."))
-	l.append(Stil.rik("[b]Piltaster[/b] og [b]numerisk[/b] flytt, [b]N[/b] neste, [b]G[/b] gå til, [b]U[/b] utforsk, [b]V[/b] vakt, [b]B[/b] befest, [b]S[/b] skyt på beste mål, [b]O[/b] hopp over, [b]L[/b] last, [b]C[/b] sentrer, [b]F[/b] fullskjerm, [b]M[/b] lyd av og på, [b]Esc[/b] oversikt, [b]Enter[/b] avslutt runde"))
+	l.append(Stil.rik("[b]Piltaster[/b] og [b]numerisk[/b] flytt, [b]N[/b] neste, [b]G[/b] gå til, [b]U[/b] utforsk, [b]V[/b] vakt, [b]B[/b] befest, [b]S[/b] skyt på beste mål eller saboter, [b]O[/b] hopp over, [b]L[/b] last, [b]C[/b] sentrer, [b]F[/b] fullskjerm, [b]M[/b] lyd av og på, [b]Esc[/b] oversikt, [b]Enter[/b] avslutt runde"))
 	l.append(Stil.undertittel("Enheter"))
 	l.append(_tabell(["Enhet", "Pris", "Styrke", "Skade", "Fart"], T.keys().map(func(k: String) -> Array: return [_med_ikon(k, Spill.ME, T[k].n), T[k].cost, T[k].hp, T[k].dmg, T[k].mv])))
 	_åpne(l, [_lukkeknapp()])

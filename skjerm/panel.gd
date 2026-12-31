@@ -89,6 +89,7 @@ func _enhet(u: Enhet) -> void:
 	_erfaring(u)
 	if u.dug: legg(Stil.melding("Befestet. Stillingen gjelder til enheten flytter eller angriper."))
 	elif u.ord == "fort": legg(Stil.melding("Befester seg, klar %s." % ("om to runder" if u.ord_n > 1 else "neste runde")))
+	if u.T.stealth: _sabotasje(u)
 	if u.T.once: _bombemål(u)
 	elif M.gun_range(u) and not u.on: _skuddmål(u)
 	if not u.T.fixed:
@@ -154,6 +155,16 @@ func _bombemål(u: Enhet) -> void:
 				var nivå := "gir +%d styrke" % Motor.DRILL if t.what == "barracks" else "nivå %d" % c.wall if t.what == "wall" else "trinn %d" % c.ind
 				legg(Stil.linje(Stil.ikon(t.what, c.owner, 32), "Bomb " + Spill.navn(t.what).to_lower(), Spill.pct(t.chance), "%s, %s" % [c.name, nivå], s.bomb.bind(u, t.i, t.what)))
 			else: legg(Stil.linje(Stil.ikon(t.foe.t, t.foe.o, 32), ("Angrip " if torpedo else "Bomb ") + Motor.low(t.foe.T.n), Spill.pct(t.chance), _målinfo(t.foe, t.i), s.flytt.bind(u, t.i % Motor.W, t.i / Motor.W, true)))
+
+func _sabotasje(u: Enhet) -> void:
+	if u.expo: legg(Stil.melding("Avslørt. Fienden kan se infiltratøren til neste runde."))
+	legg(Stil.tekst("Sjanse for å forbli skjult %s, for å lykkes med sabotasje %s" % [Spill.pct(Motor.hide_chance(u)), Spill.pct(Motor.sabotage_chance(u))]))
+	legg(Stil.undertittel("Sabotasjemål"))
+	var l := Motor.sabotages(u)
+	if u.bombed: legg(Stil.tekst("Har alt forsøkt sabotasje denne runden."))
+	elif not l: legg(Stil.tekst("Gå helt inntil en fiendtlig radarstasjon, flyplass, festning eller et SAM-batteri."))
+	for t: Dictionary in l:
+		legg(Stil.linje(Stil.ikon(t.foe.figur(), t.foe.o, 32), "Saboter " + Motor.low(t.foe.T.n), Spill.pct(t.chance), "Ta ett nivå, nå %d" % t.foe.lvl if t.foe.lvl > 1 else "Ødelegges hvis det lykkes", s.saboter.bind(u, t.i)))
 
 func _skuddmål(u: Enhet) -> void:
 	legg(Stil.undertittel("%s innen %d felt" % ["Missilmål" if u.T.missile else "Mål", Motor.gun_range(u)]))

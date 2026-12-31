@@ -2,7 +2,7 @@ extends Node
 ## Bygger 3D-modellene, tar bilde av dem og lagrer resultatet i ../grafikk. Kjøres slik:
 ## godot --path grafikkverktoy --rendering-method forward_plus -- [enheter] [skog] [fjell] [plakat] [bare=navn,navn] [ut=mappe]
 
-const REKKEFØLGE := ["army", "tank", "artillery", "general", "radar", "airfield", "sam", "fortress", "fortress2", "fortress3", "fighter", "bomber", "patrol", "transport", "destroyer", "sub", "carrier", "battleship", "by1", "by2", "by3", "mur1", "mur2", "mur3", "wall", "bags", "barracks", "industry", "road", "rail", "obs", "jern", "olje", "torpedo", "recon", "cruiser"]
+const REKKEFØLGE := ["army", "tank", "artillery", "general", "radar", "airfield", "sam", "fortress", "fortress2", "fortress3", "fighter", "bomber", "patrol", "transport", "destroyer", "sub", "carrier", "battleship", "by1", "by2", "by3", "mur1", "mur2", "mur3", "wall", "bags", "barracks", "industry", "road", "rail", "obs", "jern", "olje", "torpedo", "recon", "cruiser", "spy"]
 const KOLONNER := 7   ## Som i figurer.gd
 const CELLE := 192
 const FARGER := ["#6f6d68", "#a02a1f", "#c1932a", "#6d3492", "#c4ccd2"] ## Nøytral og de fire rikene, dempet

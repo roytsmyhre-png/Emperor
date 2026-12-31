@@ -694,6 +694,7 @@ func enheter_og_rapport() -> void:
 		rydd([a, b, skip])
 	ok("den senker de fleste transportskip", senket > 25)
 	myr_og_krysser(L, hav)
+	infiltratør(L)
 	# Alle kamper har en lyd, og filene finnes
 	for t: String in M.TYPES.keys() + ["sam", "styrt", "missile"]:
 		for d: String in M.TYPES.keys() + [""]:
@@ -942,6 +943,140 @@ func myr_og_krysser(L: Vector2i, hav: Vector2i) -> void:
 	rydd([a, b, vakt])
 	c.owner = gml
 	M.index()
+
+
+## L og to felt øst for den er slette uten by. Kampen om skjuling prøves mange ganger, så andelen kan sammenlignes med sjansen som vises.
+func infiltratør(L: Vector2i) -> void:
+	var N := L + Vector2i(1, 0)
+	var NI := M.idx(N.x, N.y)
+	var LI := M.idx(L.x, L.y)
+	var før := M.units.duplicate()
+	var fri := func() -> void: rydd(M.units.filter(func(v: Enhet) -> bool: return not før.has(v)))
+	for v in M.units.duplicate(): # ingen andre i nærheten
+		if M.dist(v, L) <= 5: rydd([v])
+	var a := M.spawn(0, "army", N)
+	var s := M.spawn(1, "spy", L)
+	M.look(0)
+	ok("infiltratøren er skjult for vanlige enheter", M.look(0)[LI] == 1 and not M.sees(0, s) and M.foes_seen(0, LI).is_empty())
+	ok("eieren ser den selv", M.sees(1, s))
+	var egen := M.spawn(0, "spy", N)
+	ok("fiendens infiltratør ser den", M.sees(0, s) and M.sees(1, egen))
+	ok("infiltratører kan ta hverandre, men ingen andre", M.can_hit(egen, s, LI) and not M.can_hit(s, a, NI))
+	rydd([egen])
+	s.expo = 1
+	M.touch()
+	ok("avslørt infiltratør er synlig", M.sees(0, s))
+	var kopi := Enhet.fra_ordbok(JSON.parse_string(JSON.stringify(s.til_ordbok())))
+	ok("avsløringen lagres", kopi.expo == 1)
+	M.begin_turn(1)
+	ok("den er skjult igjen neste runde", not M.sees(0, s))
+	ok("ingen ekstra styrke fra kaserne", not M.drills("spy"))
+	rydd([s, a])
+
+	# Sjansene følger rangen
+	s = M.spawn(0, "spy", L)
+	var sist := [0.0, 0.0]
+	for q in M.RANKS:
+		s.xp = q.xp
+		var nå := [M.hide_chance(s), M.sabotage_chance(s)]
+		ok("bedre sjanser som " + q.n, nå[0] > sist[0] and nå[1] > sist[1] and nå[0] < 1 and nå[1] < 1)
+		sist = nå
+	ok("svak start", M.SPY.hide <= 0.5 and M.SPY.sab < 0.5)
+	rydd([s])
+
+	# Sabotasje
+	for t: String in ["radar", "sam", "airfield", "fortress"]:
+		var vant := 0
+		var skjult := 0
+		for k in 200:
+			var mål := M.spawn(1, t, N)
+			var vakt := M.spawn(1, "army", N)
+			s = M.spawn(0, "spy", L)
+			M.look(0)
+			var r := M.sabotage(s, NI)
+			if r.won: vant += 1
+			if r.hidden: skjult += 1
+			if k < 20:
+				ok("sabotasje rammer bare installasjonen", r.ok and (M.by_id(mål.id) == null) == r.won and M.by_id(vakt.id) == vakt and vakt.hp == 2)
+				ok("sabotøren synes bare når den er avslørt", M.sees(1, s) == not r.hidden)
+				ok("erfaring og ett forsøk per runde", s.xp == (3 if r.won else 1) and s.mv == 0 and not M.sabotage(s, NI).ok)
+			rydd([mål, vakt, s])
+		ok("sjansen for å sabotere %s stemmer" % t, nær(vant / 200.0, M.SPY.sab, 0.12))
+		ok("sjansen for å forbli skjult stemmer", nær(skjult / 200.0, M.SPY.hide, 0.12))
+	var fort := M.spawn(1, "fortress", N)
+	fort.lvl = 3
+	s = M.spawn(0, "spy", L)
+	for k in 200:
+		if fort.lvl < 3: break
+		s.bombed = 0; s.mv = 3
+		M.look(0)
+		M.sabotage(s, NI)
+	ok("festning mister ett nivå", fort.lvl == 2 and M.by_id(fort.id) == fort)
+	ok("skipet og troppene er ikke mål", M.sabotages(M.spawn(0, "army", L)).is_empty())
+	fri.call()
+	var fly := M.spawn(1, "airfield", N)
+	var jager := M.spawn(1, "fighter", N)
+	M._place(jager, N.x, N.y, fly.id)
+	s = M.spawn(0, "spy", L)
+	for k in 200:
+		if not M.by_id(fly.id): break
+		s.bombed = 0; s.mv = 3
+		M.look(0)
+		M.sabotage(s, NI)
+	ok("fly på sabotert flyplass går tapt", not M.by_id(fly.id) and not M.by_id(jager.id))
+	fri.call()
+
+	# Datamotstanderen finner fram til en installasjon den ser, og saboterer den
+	s = M.spawn(1, "spy", L + Vector2i(-1, 0) if flat(L + Vector2i(-1, 0)) else L)
+	M.spawn(0, "radar", N + Vector2i(1, 0) if flat(N + Vector2i(1, 0)) else N)
+	KI.M = M; KI.p = 1; KI.P = M.players[1]; KI._fiender_versjon = -1
+	var forsøkt := false
+	for k in 3:
+		if not M.by_id(s.id): break
+		s.mv = 3; s.bombed = 0
+		M.look(1)
+		KI._infiltratører()
+		forsøkt = forsøkt or s.bombed == 1
+	ok("motstanderne saboterer det de ser", forsøkt)
+	fri.call()
+
+	# Oppdagelse ved slutten av runden
+	var oppdaget := 0
+	for k in 300:
+		s = M.spawn(0, "spy", L)
+		a = M.spawn(1, "army", N)
+		M._patrulje(0)
+		if s.expo: oppdaget += 1
+		if k < 20: ok("erfaring for å holde seg skjult", s.xp == (0 if s.expo else 1) and M.sees(1, s) == (s.expo > 0))
+		rydd([s, a])
+	ok("sjansen for å bli oppdaget stemmer", nær(oppdaget / 300.0, 1 - M.SPY.hide, 0.12))
+	var by_nær: bool = M.cities.any(func(q: By) -> bool: return q.owner > 0 and M.dist(q, L) <= M.SPY.near)
+	s = M.spawn(0, "spy", L)
+	for k in 30: M._patrulje(0)
+	ok("ingen fare langt fra fienden", by_nær or (not s.expo and s.xp == 0))
+	rydd([s])
+
+	# Noen går inn i ruten uten å vite om den
+	var unna := 0
+	for k in 200:
+		s = M.spawn(1, "spy", N)
+		a = M.spawn(0, "army", L)
+		M.look(0)
+		var r := M.step(a, N.x, N.y)
+		if not r.has("fight"):
+			unna += 1
+			if k < 40: ok("den trekker seg unna uten å bli sett", r.ok and a.x == N.x and M.by_id(s.id) and not M.sees(0, s) and M.dist(s, N) == 1)
+		fri.call()
+	ok("sjansen for å slippe unna stemmer", nær(unna / 200.0, M.SPY.hide, 0.12))
+	s = M.spawn(1, "spy", N)
+	var over := M.spawn(0, "recon", L)
+	ok("fly passerer uten å merke noe", M.step(over, N.x, N.y).ok and over.x == N.x and M.by_id(s.id) and not M.sees(0, s))
+	fri.call()
+	s = M.spawn(1, "spy", N)
+	s.xp = 20
+	a = M.spawn(1, "army", N)
+	ok("infiltratøren forsvarer ikke foran andre", M.defender(NI) == a)
+	fri.call()
 
 
 # ---------- Prøvepartier ----------

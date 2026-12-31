@@ -26,6 +26,7 @@ var aa := false        ## Skyter på fiendtlige fly i nærheten
 var sonar := false     ## Oppdager ubåter på to felts avstand
 var land_only := false ## Kan ikke lande på hangarskip
 var fixed := false     ## Stasjon som settes ut på kartet
+var stealth := false   ## Infiltratør: skjult for fienden, kan sabotere
 var tech := ""         ## Teknologi som kreves
 
 func _init(egenskaper: Dictionary) -> void:

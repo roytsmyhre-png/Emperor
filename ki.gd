@@ -36,6 +36,7 @@ func run(spiller: int) -> void:
 	_artilleri()
 	_tropper()
 	_generaler()
+	_infiltratører()
 	_jagerfly()
 	_bombefly()
 	_torpedobombere()
@@ -170,7 +171,6 @@ func _lønner(u: Enhet, i: int) -> bool:
 
 ## Fremmed by eller fiende det er verdt å gå løs på nå
 func _mål(u: Enhet, i: int) -> bool:
-
 	if enemy_at(i): return _lønner(u, i)
 	if not foreign(i): return false
 	var c: By = M.city[i]
@@ -313,6 +313,7 @@ func _produksjon() -> void:
 			var hva := "army"
 			if local >= 3 and num("tank") < local * 0.6: hva = "tank"
 			elif front and num("artillery") < local / 4.0: hva = "artillery"
+			if front and local >= 5 and num("spy") < 1 + n / 12 and not danger(c) and _pick(c, "spy") and M.rnd() < 0.3: hva = "spy"
 			M.set_prod(c, hva)
 			count[hva] = num(hva) + 1
 			continue
@@ -323,6 +324,7 @@ func _produksjon() -> void:
 		elif front and local >= 3 and num("artillery") < local / (2.0 if walled else 4.0): want = "artillery"
 		elif not danger(c) and local >= 4 and M.can_build(c, "barracks") and num("barracks") + cities.filter(func(k: By) -> bool: return k.bar > 0).size() <= n / 5.0 and M.rnd() < 0.25: want = "barracks"
 		elif front and local >= 5 and M.can_build(c, "general") and num("general") < 1 + n / 10.0 and M.rnd() < 0.3: want = "general"
+		elif skarp and front and local >= 4 and num("spy") < 1 + n / 12 and _pick(c, "spy") and M.rnd() < 0.3: want = "spy"
 		elif not danger(c) and local >= 3 and M.can_build(c, "industry") and num("industry") <= n / 4.0 and M.rnd() < 0.4: want = "industry"
 		elif work and local < 3 + mini(12, n): want = "army"
 		elif c.coastal:
@@ -515,6 +517,33 @@ func _generaler() -> void:
 		else: _hitch(u) # ingen fiender på øya: bli med troppene over havet
 
 
+## Infiltratører saboterer installasjoner de kjenner til, tar fiendtlige infiltratører, og speider ellers der det er ukjent eller ved fiendens byer
+func _infiltratører() -> void:
+	for u in mine("spy"):
+		if u.on: continue
+		var post := func(i: int) -> bool: # naboruten til en fiendtlig installasjon
+			if enemy_at(i) or not M.walkable(i): return false
+			var q: Vector2i = M.pos(i)
+			return foes().any(func(v: Enhet) -> bool: return v.T.fixed and M.dist(v, q) == 1)
+		var mål: Array = M.cities.filter(func(c: By) -> bool: return enemy_city(c) and comp_of(c) == comp_of(u))
+		var by: By = mål[(M.turn / 12 + u.id) % mål.size()] if mål else null # på runde mellom byene, så den finner installasjonene rundt dem
+		var vakt := func(i: int) -> bool:
+			return by != null and M.walkable(i) and not enemy_at(i) and not foreign(i) and M.dist(by, M.pos(i)) == M.SPY.near + 1
+		for k in 6:
+			if not alive(u) or u.mv <= 0: break
+			var l: Array = M.sabotages(u)
+			if l:
+				l = M.sortert(l, func(t: Dictionary) -> int: return -t.foe.T.cost)
+				M.sabotage(u, l[0].i)
+				break
+			var path: PackedInt32Array = M.flood(u, func(i: int) -> bool: return enemy_at(i) and good(u, i, 0.5), 3)
+			if not path and not post.call(here(u)): path = M.flood(u, post, 80)
+			if not path: path = M.flood(u, unseen, 6 if by else 25)
+			if not path and not vakt.call(here(u)): path = M.flood(u, vakt, 80)
+			if not path or not M.go(u, path[0]).ok: break
+		if alive(u) and u.mv >= M.max_mv(u) and not vakt.call(here(u)): _hitch(u) # ingenting å gjøre på øya
+
+
 # ---------- Luft ----------
 func _jagerfly() -> void:
 	for u in mine("fighter"):
@@ -673,7 +702,7 @@ func _landgang() -> void:
 		if skarp and not path and _beach(M.idx(ship.x, ship.y)): path = M.flood(u, func(i: int) -> bool: return M.walkable(i) and M.ter[i] != M.MYR and not foreign(i) and not enemy_at(i), 1)
 		if not path: path = M.flood(u, func(i: int) -> bool: return M.ter[i] > 0 and free_res(i), 6)
 		if path: M.go(u, path[0])
-	for u: Enhet in mine("artillery") + mine("general"):
+	for u: Enhet in mine("artillery") + mine("general") + mine("spy"):
 		if not alive(u) or not u.on or not M.by_id(u.on).sail or not _beach(here(u)): continue
 		var path: PackedInt32Array = M.flood(u, func(i: int) -> bool: return M.ter[i] > 0 and not foreign(i) and not enemy_at(i), 1)
 		if path: M.go(u, path[0])
