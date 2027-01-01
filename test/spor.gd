@@ -99,9 +99,14 @@ func parti(o: Dictionary, fasit: PackedStringArray) -> void:
 	KI.festninger = false
 	KI.nye_fly = false
 	KI.enkle = [0, 1, 2, 3]
-	for t in ["torpedo", "recon", "cruiser", "spy"]: Motor.TYPES.erase(t)
-	for t in ["torpedo", "overvak", "missil"]: Motor.TECHS.erase(t)
+	for t in ["torpedo", "recon", "cruiser", "spy", "jet", "strike", "rocket", "coastal", "railgun", "pioneer", "minelayer", "nsub", "silo", "abm"]: Motor.TYPES.erase(t)
+	for t in ["torpedo", "overvak", "missil", "jet", "jabo", "rakett", "kyst", "mine", "jernart", "abm", "kjerne", "satellitt", "icbm"]: Motor.TECHS.erase(t)
 	Motor.PORT = { hit = 0.0, dmg = 1, own = 99 }
+	Motor.faser = false
+	Motor.byskade = false
+	var pris := { "fly": 45, "stal": 45, "fort": 60, "ubat": 95, "bombe": 110, "sam": 100, "radar": 95, "masse": 130, "motor": 150, "hangar": 150, "artilleri": 180, "rekk3": 80, "rekk4": 160 }
+	for t: String in pris: Motor.TECHS[t].cost = pris[t]
+	o.jevnt = false
 	o.myr = false
 	o.elver = false
 	o["høyder"] = false

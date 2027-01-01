@@ -42,6 +42,696 @@ func _ready() -> void:
 
 # ---------- Oppstilte situasjoner ----------
 func regler() -> void:
+	faser_og_forsyning()
+	byskade_og_vekst()
+	avskjæring()
+	jet_og_missil()
+	miner()
+	jernbaneartilleri()
+	atomalder()
+	fasevalg()
+	M.faser = false # resten av reglene prøves uten krav om fase og forsyning, og med bomber som tar industritrinn
+	M.byskade = false
+	_regler()
+	M.faser = true
+	M.byskade = true
+
+func byskade_og_vekst() -> void:
+	M.create({ size = "liten", rivals = 1, seed = 5 })
+	for P in M.players: P.human = true
+	var c: By = M.cities.filter(func(q: By) -> bool: return q.owner == 1)[0]
+	var i := M.idx(c.x, c.y)
+	rydd(M.at(i))
+	c.ind = 2
+	var b := M.spawn(0, "bomber", rundt(c))
+	M.look(0)
+	ok("byen er bombemål, industrien er det ikke", M.can_bomb(b, i, "city") and not M.can_bomb(b, i, "industry"))
+	var treff := 0
+	for k in 300:
+		c.dmg = 0
+		b.bombed = 0; b.mv = 8; b.fuel = 20; b.hp = 2; b.xp = 0
+		var r := M.bomb_city(b, i, "city")
+		if r.won: treff += 1
+		ok("et treff gir skade, en bom gjør ikke", r.ok and c.dmg == (M.SHELL.dmg if r.won else 0) and c.ind == 2)
+	ok("treffsjansen mot byen stemmer", nær(treff / 300.0, M.BOMB_HIT, 0.1))
+	for k in 60:
+		b.bombed = 0; b.mv = 8; b.fuel = 20
+		M.bomb_city(b, i, "city")
+	b.bombed = 0; b.mv = 8; b.fuel = 20
+	ok("skaden har et tak", c.dmg == M.SHELL.max and not M.can_bomb(b, i, "city"))
+	var kopi := By.fra_ordbok(JSON.parse_string(JSON.stringify(c.til_ordbok())))
+	ok("skaden blir lagret", kopi.dmg == c.dmg)
+	M.set_prod(c, "tank")
+	c.work = 0; c.grow = 3
+	c.size = 3
+	var n := M.repair_left(c)
+	var tur := M.turns_left(c)
+	var runder := 0
+	while c.dmg and runder < 50:
+		runder += 1
+		M.begin_turn(1)
+		ok("byen står mens den repareres", not c.dmg or (c.work == 0 and c.grow == 3))
+	ok("reparasjonen tar så lenge som vist", runder == n and n > 2)
+	ok("resten av produksjonen går til enheten", c.work >= 0 and c.work < M.output(c) and c.grow == 3)
+	while c.prod == "tank" and M.units.filter(func(u: Enhet) -> bool: return u.o == 1 and u.t == "tank").is_empty() and runder < 90:
+		runder += 1
+		M.begin_turn(1)
+	ok("også ferdigtiden stemmer", runder == tur)
+	M.set_prod(c, "research")
+	var full := M.science(1)
+	c.dmg = 20
+	ok("en skadet by forsker ikke", M.science(1) < full)
+	# Vekst
+	c.dmg = 0; c.grow = 0
+	for k in M.GROW: M.begin_turn(1)
+	ok("byer stanser på størrelse 3 i fase 1", c.size == 3 and M.max_size(1) == 3)
+	for t in ["stal", "fort", "rekk3"]: M.players[1].tech[t] = 1
+	for k in M.GROW: M.begin_turn(1)
+	ok("og på 4 i fase 2", c.size == 4 and M.max_size(1) == 4)
+	for k in M.GROW: M.begin_turn(1)
+	ok("ikke 5 før fase 3", c.size == 4)
+	for t in ["masse", "motor", "artilleri", "rekk4"]: M.players[1].tech[t] = 1
+	for k in M.GROW: M.begin_turn(1)
+	ok("5 i fase 3", c.size == 5 and M.max_size(1) == 5)
+
+## Jetjager, jagerbomber, rakettbatteri og kystbatteri
+func jet_og_missil() -> void:
+	M.create({ size = "liten", rivals = 1, seed = 5 })
+	for P in M.players: P.human = true
+	for u in M.units.duplicate(): M.kill(u)
+	var c: By = M.cities.filter(func(q: By) -> bool: return q.owner == 1)[0]
+	c.coastal = true
+	var by_i := M.idx(c.x, c.y)
+	for l: Array in [["jet", "jet", ["olje"]], ["strike", "jabo", ["jern", "olje"]], ["rocket", "rakett", ["jern"]], ["coastal", "kyst", ["jern"]]]:
+		for q in M.res: q.owner = 1
+		M.players[1].tech.clear()
+		ok("%s krever forskning" % l[0], not M.can_build(c, l[0]) and M.TECHS[l[1]].era == 3)
+		M.players[1].tech[l[1]] = 1
+		ok("%s kan bygges med forskning og forsyning" % l[0], M.can_build(c, l[0]))
+		for k: String in l[2]:
+			for q in M.res: q.owner = -1 if q.k == k else 1
+			ok("%s krever %s" % [l[0], k], not M.can_build(c, l[0]))
+	var ledig := func(d: int, hav: bool) -> Vector2i:
+		for i in M.ter.size():
+			if M.dist(M.pos(i), c) == d and (M.ter[i] == 0) == hav and not M.city[i] and not M.at(i) and not M.res_at[i] and (hav or M.walkable(i)): return M.pos(i)
+		return Vector2i(-1, -1)
+	# Jetjager
+	var j := M.spawn(1, "jet", c)
+	ok("jetjageren avskjærer", M.guard(j).ok)
+	var ned := 0
+	for k in 400:
+		if not M.by_id(j.id):
+			j = M.spawn(1, "jet", c)
+			M.guard(j)
+		j.hp = 3; j.bombed = 0; j.xp = 0
+		var f := M.spawn(0, "fighter", ledig.call(2, false))
+		M.look(1)
+		if k == 0: ok("jetjageren treffer bedre enn jagerflyet", nær(M.scramble_chance(j, f), 0.65, 0.001))
+		if M.flak(f): ned += 1
+		rydd([f])
+	ok("jetjageren vinner oftest mot jagerfly", nær(ned / 400.0, 0.874, 0.07)) # to treff før tre, med 65 %
+	rydd([j])
+	# Jagerbomber
+	c.dmg = 0
+	var b := M.spawn(0, "strike", rundt(c))
+	M.look(0)
+	ok("jagerbomberen kan bombe byen", M.can_bomb(b, by_i, "city") and M.strikes(b).any(func(t: Dictionary) -> bool: return t.get("what", "") == "city"))
+	var r := M.bomb_city(b, by_i, "city")
+	ok("ett angrep per runde", r.ok and not M.bomb_city(b, by_i, "city").ok and c.dmg == (M.SHELL.dmg if r.won else 0))
+	rydd([b])
+	var sted: Vector2i = ledig.call(3, false)
+	b = M.spawn(0, "strike", sted)
+	var bf := M.spawn(0, "bomber", sted)
+	var ved := rundt_rute(sted)
+	var mål := M.spawn(1, "recon", ved)
+	M.look(0)
+	ok("den kan angripe fly i lufta, det kan ikke bombeflyet", M.can_hit(b, mål, M.idx(ved.x, ved.y)) and not M.can_hit(bf, mål, M.idx(ved.x, ved.y)))
+	var f := M.spawn(1, "fighter", ledig.call(4, false))
+	ok("avskjæring gir ingen fordel mot jagerbombere", nær(M.scramble_chance(f, b), 0.45, 0.001) and nær(M.scramble_chance(f, bf), 0.7, 0.001))
+	var hs := M.spawn(0, "carrier", ledig.call(5, true))
+	ok("jetfly kan lande på hangarskip, ikke bombefly", M.ship_with_room(M.idx(hs.x, hs.y), 0, M.TYPES.strike) == hs and M.ship_with_room(M.idx(hs.x, hs.y), 0, M.TYPES.jet) == hs and M.ship_with_room(M.idx(hs.x, hs.y), 0, M.TYPES.bomber) == null)
+	rydd([b, bf, mål, f, hs])
+	# Rakettbatteri
+	var rb := M.spawn(0, "rocket", ledig.call(3, false))
+	c.wall = 2
+	mål = M.spawn(1, "army", c)
+	M.players[0].seen.fill(1)
+	var spion := M.spawn(0, "recon", ledig.call(2, false))
+	M.look(0)
+	ok("fem felt uten forskning, og like langt med", M.gun_range(rb) == 5)
+	M.players[0].tech["rekk3"] = 1
+	ok("artilleriforskningen gjelder ikke raketter", M.gun_range(rb) == 5)
+	ok("raketter kan ikke skyte på forsvarsverk", M.target(rb, by_i) == mål and not M.breaches(rb))
+	var hp := rb.hp
+	r = M.shoot(rb, by_i)
+	ok("skyter én gang, uten å bli truffet", r.ok and rb.hp == hp and not M.shoot(rb, by_i).ok)
+	ok("kan ikke angripe ved å gå inn i fienden", not M.can_hit(rb, M.spawn(1, "army", c), by_i))
+	c.wall = 0
+	for u in M.units.duplicate(): M.kill(u)
+	# Kystbatteri
+	var kyst := range(M.ter.size()).filter(func(i: int) -> bool: return M.walkable(i) and not M.city[i] and Array(M.neigh(i)).any(func(n: int) -> bool: return not M.ter[n]))
+	var kb := M.spawn(1, "coastal", M.pos(kyst[0]))
+	ok("et nytt kystbatteri har to skudd", kb.sh == M.COAST.shots)
+	var senket := 0
+	var treff := 0
+	var ute: Vector2i = Vector2i(-1, -1)
+	for i in M.ter.size():
+		if not M.ter[i] and ute.x < 0 and M.dist(M.pos(i), kb) == 2 and not M.at(i): ute = M.pos(i)
+	for k in 300:
+		kb.sh = M.COAST.shots; kb.xp = 0
+		var s := M.spawn(0, "battleship", ute)
+		M.look(1)
+		for felt in 2:
+			if M.shore(s): senket += 1
+		treff += (12 - s.hp) / M.COAST.dmg
+		if k < 20: ok("to skudd per runde", kb.sh == 0 and not M.shore(s) and s.hp >= 6)
+		rydd([s])
+	ok("treffsjansen stemmer", nær(treff / 600.0, M.COAST.hit, 0.07) and senket == 0)
+	for k in 30:
+		kb.sh = 2; kb.xp = 0
+		var s := M.spawn(0, "transport", ute)
+		var om := M.spawn(0, "army", ute)
+		M._place(om, ute.x, ute.y, s.id)
+		M.look(1)
+		if M.shore(s): ok("lasten går ned med skipet", not M.by_id(s.id) and not M.by_id(om.id))
+		rydd([om, s])
+	kb.sh = 2
+	var ub := M.spawn(0, "sub", ute)
+	M.look(1)
+	ok("ubåter blir ikke sett", M.dist(ub, kb) <= 1 or not M.sees(1, ub) and not M.shore(ub) and kb.sh == 2)
+	rydd([ub])
+	var fly := M.spawn(0, "fighter", ute)
+	M.look(1)
+	ok("kystbatteriet skyter ikke på fly", not M.flak(fly) and kb.sh == 2)
+	kb.sh = 0
+	var lagret := Enhet.fra_ordbok(JSON.parse_string(JSON.stringify(kb.til_ordbok())))
+	ok("skuddene blir lagret", lagret.sh == 0)
+	M.begin_turn(1)
+	ok("nye skudd neste runde", kb.sh == M.COAST.shots)
+
+## Miner på land og til sjøs, pionerer og minefartøy
+func miner() -> void:
+	M.create({ size = "liten", rivals = 1, seed = 5, myr = false, elver = false })
+	for P in M.players: P.human = true
+	for u in M.units.duplicate(): M.kill(u)
+	var c: By = M.cities.filter(func(q: By) -> bool: return q.owner == 1)[0]
+	c.coastal = true
+	for t in ["pioneer", "minelayer"]:
+		M.players[1].tech.clear()
+		ok("%s krever forskning" % t, not M.can_build(c, t))
+		M.players[1].tech["mine"] = 1
+		ok("%s kan bygges" % t, M.can_build(c, t))
+	for P in M.players: P.seen.fill(1)
+	# To slette ved siden av hverandre, og to havruter, langt fra alle byer
+	var par := func(slag: int) -> Array:
+		for i in M.ter.size():
+			if M.ter[i] != slag or M.at(i) or M.res_at[i] or M.city[i]: continue
+			for j: int in M.neigh(i):
+				if M.ter[j] == slag and not M.at(j) and not M.res_at[j] and not M.city[j] and M.cities.all(func(b: By) -> bool: return M.dist(b, M.pos(i)) > 3): return [i, j]
+		return []
+	for slag: Array in [[M.SLETTE, "pioneer", "army", M.MINE.land], [M.HAV, "minelayer", "battleship", M.MINE.sea]]:
+		var l: Array = par.call(slag[0])
+		ok("fant ruter til %s" % slag[1], l.size() == 2)
+		var A: int = l[0]
+		var B: int = l[1]
+		var q := M.pos(B)
+		var m := M.spawn(1, slag[1], M.pos(B))
+		ok("%s har fire miner" % slag[1], m.sh == 4)
+		ok("legger en mine", M.lay(m).ok and M.mines.has(B) and m.sh == 3 and m.mv == 0)
+		ok("ikke to på samme rute", not M.lay(m).ok and m.sh == 3)
+		m.mv = 2
+		ok("heller ikke med bevegelse igjen", not M.lay(m).ok)
+		ok("eieren kjenner den, fienden ikke", M.mine_known(1, B) and not M.mine_known(0, B))
+		rydd([m])
+		ok("minen blir liggende", M.mines.has(B))
+		var egen := M.spawn(1, slag[2], M.pos(A))
+		ok("egne går trygt", M.step(egen, q.x, q.y).ok and egen.hp == M.max_hp(egen) and M.mines.has(B))
+		rydd([egen])
+		var smell := 0
+		for k in 400:
+			M.mines[B] = { o = 1, s = 0 }
+			var u := M.spawn(0, slag[2], M.pos(A))
+			var hp := u.hp
+			var fart := u.mv
+			var r := M.step(u, q.x, q.y)
+			if M.mines.has(B):
+				if k < 30: ok("en mine som ikke går av, blir oppdaget", r.ok and not r.has("fight") and M.mine_known(0, B) and u.hp == hp and u.mv == fart - 1)
+			else:
+				smell += 1
+				if k < 30: ok("en mine som går av, skader og stanser", r.has("fight") and r.won and u.hp == hp - slag[3] and u.mv == 0 and u.y == q.y and u.x == q.x)
+			rydd([u])
+		ok("sjansen stemmer", nær(smell / 400.0, M.MINE.hit, 0.09))
+		# Svake enheter går tapt, med last
+		var tapt := 0
+		for k in 30:
+			M.mines[B] = { o = 1, s = 0 }
+			var u := M.spawn(0, "transport" if slag[0] == M.HAV else "artillery", M.pos(A))
+			var last := M.spawn(0, "army", M.pos(A)) if slag[0] == M.HAV else null
+			if last: M._place(last, u.x, u.y, u.id)
+			M.step(u, q.x, q.y)
+			if not M.mines.has(B):
+				tapt += 1
+				ok("går tapt med lasten", not M.by_id(u.id) and (not last or not M.by_id(last.id)))
+			rydd([u] + ([last] if last else []))
+		ok("noen gikk tapt", tapt > 5)
+		# Fly går fri
+		M.mines[B] = { o = 1, s = 0 }
+		var fly := M.spawn(0, "fighter", M.pos(A))
+		ok("fly går fri", M.step(fly, q.x, q.y).ok and M.mines.has(B) and not M.mine_known(0, B))
+		rydd([fly])
+		# Oppdage og rydde
+		var ry := M.spawn(0, slag[1], M.pos(A))
+		M.look(0)
+		ok("ser skjulte miner i nærheten", M.mine_known(0, B) and M.sweeps(ry) == [B])
+		var vei := M.path_to(ry, q.x, q.y)
+		ok("marsjordre stanser foran en kjent mine", vei.size() == 1)
+		ry.ord = "goto"; ry.ord_x = q.x; ry.ord_y = q.y
+		ok("med beskjed", M.follow(ry) != "" and M.idx(ry.x, ry.y) == A and not ry.ord)
+		ok("rydder", M.sweep(ry, B).ok and not M.mines.has(B) and ry.mv == 0 and ry.xp == 1)
+		M.mines[B] = { o = 1, s = 1 }
+		ok("én rydding per runde", not M.sweep(ry, B).ok)
+		ry.mv = 2
+		var annen := M.spawn(0, "minelayer" if slag[0] != M.HAV else "pioneer", M.pos(A))
+		ok("rydder bare i sitt eget element", M.sweeps(annen).is_empty())
+		rydd([annen])
+		ry.sh = 0
+		M.mines.erase(B)
+		ok("må ha miner igjen", not M.lay(ry).ok)
+		M.begin_turn(0)
+		ok("fyller ikke opp ute", ry.sh == 0)
+		rydd([ry])
+		M.mines.clear()
+	var hjemme := M.spawn(1, "pioneer", c)
+	hjemme.sh = 1
+	ok("ingen miner i byer", not M.lay(hjemme).ok)
+	M.begin_turn(1)
+	ok("fyller opp i egen by", hjemme.sh == 4)
+	hjemme.sh = 2
+	ok("antallet blir lagret", Enhet.fra_ordbok(JSON.parse_string(JSON.stringify(hjemme.til_ordbok()))).sh == 2)
+	ok("pionerer kan ikke angripe", not M.can_hit(hjemme, M.spawn(0, "army", rundt(c)), M.idx(c.x, c.y)))
+	# Omvei rundt en kjent mine, men ikke rundt en ukjent
+	for u in M.units.duplicate(): M.kill(u)
+	var midt := -1
+	for i in M.ter.size():
+		var p := M.pos(i)
+		if M.inside(p.x - 1, p.y - 1) and M.inside(p.x + 1, p.y + 1) and M.ter[i] == M.SLETTE and not M.city[i] and Array(M.neigh(i)).all(func(j: int) -> bool: return M.ter[j] == M.SLETTE and not M.city[j]): midt = i
+	ok("fant åpen mark", midt >= 0)
+	var p := M.pos(midt)
+	var g := M.spawn(0, "army", p - Vector2i(1, 0))
+	M.mines[midt] = { o = 1, s = 0 }
+	var u1 := M.path_to(g, p.x + 1, p.y)
+	M.mines[midt].s = 1
+	var u2 := M.path_to(g, p.x + 1, p.y)
+	ok("veivalget går utenom kjente miner", u1.size() == 2 and u2.size() == 2 and not Array(u2).has(midt))
+	# Datamotstanderen rydder en kjent mine, og legger en ved en utsatt by
+	for u in M.units.duplicate(): M.kill(u)
+	M.mines.clear()
+	M.diff = "normal"
+	M.mines[midt] = { o = 1, s = 1 }
+	var pio := M.spawn(0, "pioneer", p - Vector2i(1, 0))
+	KI.run(0)
+	ok("datamotstanderen rydder", not M.mines.has(midt) and pio.xp == 1)
+	M.mines[midt] = { o = 1, s = 1 }
+	var før: Dictionary = M.mines.duplicate(true)
+	M.fra_ordbok(JSON.parse_string(JSON.stringify(M.til_ordbok())))
+	ok("minene blir lagret", M.mines == før)
+	var gammel: Dictionary = JSON.parse_string(JSON.stringify(M.til_ordbok()))
+	gammel.erase("mines")
+	M.fra_ordbok(gammel)
+	ok("eldre spill åpnes uten miner", M.mines.is_empty())
+
+func jernbaneartilleri() -> void:
+	M.create({ size = "liten", rivals = 1, seed = 5, myr = false, elver = false })
+	for P in M.players: P.human = true
+	for u in M.units.duplicate(): M.kill(u)
+	var c: By = M.cities.filter(func(q: By) -> bool: return q.owner == 0)[0]
+	c.coastal = true
+	for q in M.res: q.owner = 0
+	M.players[0].tech["jernart"] = 1
+	ok("krever jernbane ved byen", not M.can_build(c, "railgun"))
+	var q1 := rundt_rute(Vector2i(c.x, c.y))
+	ok("fant naborute", q1.x >= 0)
+	var r1 := M.idx(q1.x, q1.y)
+	M.pave(r1, 0, "road")
+	ok("vei er ikke nok", not M.can_build(c, "railgun"))
+	M.pave(r1, 0, "rail")
+	ok("kan bygges med jernbane", M.can_build(c, "railgun"))
+	M.players[0].tech.erase("jernart")
+	ok("krever forskning", not M.can_build(c, "railgun"))
+	for q in M.res: q.owner = 1
+	M.players[0].tech["jernart"] = 1
+	ok("krever jern", not M.can_build(c, "railgun"))
+	var k := M.spawn(0, "railgun", c)
+	var p := M.pos(r1)
+	var fri := -1
+	for j: int in M.neigh(M.idx(c.x, c.y)):
+		if j != r1 and M.walkable(j) and not M.rail[j]: fri = j
+	ok("kan ikke forlate jernbanen", fri < 0 or not M.step(k, M.pos(fri).x, M.pos(fri).y).ok and M.idx(k.x, k.y) == M.idx(c.x, c.y))
+	ok("flytter langs jernbanen", M.step(k, p.x, p.y).ok and k.mv == M.max_mv(k) - M.RAIL_MV)
+	ok("skyter ikke etter flytting", not M.can_shoot(k))
+	k.mv = M.max_mv(k)
+	ok("rekker seks felt, også med artilleriforskning", M.gun_range(k) == 6)
+	M.players[0].tech["rekk3"] = 1
+	ok("uendret av forskningen", M.gun_range(k) == 6)
+	var skip := M.spawn(0, "transport", c)
+	ok("kan ikke lastes på skip", M.ship_with_room(M.idx(c.x, c.y), 0, k.T) == null)
+	rydd([skip])
+	# Skyter på en by seks felt unna
+	var mål: By = M.cities.filter(func(q: By) -> bool: return q != c)[0]
+	for i in M.ter.size():
+		if M.dist(M.pos(i), mål) == 6: k.x = i % M.W; k.y = i / M.W
+	M.index()
+	mål.owner = 1; mål.wall = 2
+	var v := M.spawn(1, "tank", mål)
+	var speider := M.spawn(0, "recon", mål)
+	rydd([speider])
+	var nabo := M.pos(Array(M.neigh(M.idx(mål.x, mål.y))).filter(func(i: int) -> bool: return not M.at(i))[0])
+	M.spawn(0, "recon", nabo)
+	M.look(0)
+	ok("har garnisonen og forsvarsverket som mål", M.target(k, M.idx(mål.x, mål.y)) == v and M.breaches(k).size() == 1)
+	ok("gjør to i skade", M.damage(k, v, M.idx(mål.x, mål.y)) == 2)
+	var s := M.shoot_wall(k, M.idx(mål.x, mål.y))
+	ok("river forsvarsverk", s.ok and mål.wall == (1 if s.won else 2) and k.mv == 0)
+	ok("kan ikke angripe ved å gå inn", not M.can_hit(k, v, M.idx(mål.x, mål.y)))
+
+func atomalder() -> void:
+	# Uran i nye verdener
+	for frø in 6:
+		M.create({ size = ["liten", "middels", "stor"][frø % 3], rivals = 1 + frø % 3, seed = 40 + frø })
+		var uran := M.res.filter(func(q: Dictionary) -> bool: return q.k == "uran")
+		ok("én uranforekomst per rike og én til", uran.size() == M.players.size() + 1)
+		for c: By in M.cities.filter(func(q: By) -> bool: return q.owner >= 0):
+			ok("uran på landmassen til hovedstaden", uran.any(func(q: Dictionary) -> bool: return M.comp[M.idx(q.x, q.y)] == M.comp[M.idx(c.x, c.y)]))
+		for q: Dictionary in uran: ok("uran ligger på fri, farbar rute", M.walkable(M.idx(q.x, q.y)) and not M.city[M.idx(q.x, q.y)] and M.res.filter(func(v: Dictionary) -> bool: return v.x == q.x and v.y == q.y).size() == 1)
+	M.create({ size = "liten", rivals = 1, seed = 5, myr = false, elver = false })
+	for P in M.players:
+		P.human = true
+		P.seen.fill(1)
+	for u in M.units.duplicate(): M.kill(u)
+	var c: By = M.cities.filter(func(q: By) -> bool: return q.owner == 0)[0]
+	var f: By = M.cities.filter(func(q: By) -> bool: return q.owner == 1)[0]
+	c.coastal = true
+	for q in M.res: q.owner = 0
+	# Fasen
+	for t: String in M.TECHS:
+		if M.TECHS[t].era < 3: M.players[0].tech[t] = 1
+	ok("fase 4 er stengt uten fase 3", M.era(0) == 3 and not M.open(0).has("kjerne"))
+	for t: String in ["sam", "kyst", "rakett"]: M.players[0].tech[t] = 1
+	ok("tre åpner fase 4", M.era(0) == 4 and M.open(0).has("kjerne") and not M.open(0).has("icbm"))
+	ok("byene vokser ikke mer", M.max_size(0) == 5)
+	# Forsyning
+	var før := M.output(c, "army")
+	for l: Array in [["nsub", "kjerne"], ["silo", "icbm"], ["abm", "abm"]]:
+		ok("%s krever forskning" % l[0], not M.can_build(c, l[0]))
+		M.players[0].tech[l[1]] = 1
+		ok("%s kan bygges" % l[0], M.can_build(c, l[0]))
+	ok("kjernefysikk og uran øker produksjonen", M.output(c, "army") > før)
+	ok("uran forsyner to for hver", M.capacity(0, "uran") == M.res_count(0, "uran") * 2)
+	for q in M.res:
+		if q.k == "uran": q.owner = 1
+	ok("atomvåpen krever uran", not M.can_build(c, "nsub") and not M.can_build(c, "silo") and M.can_build(c, "abm"))
+	for q in M.res: q.owner = 0
+	# Atomubåt
+	var hav := -1
+	for i in M.ter.size():
+		if not M.ter[i] and M.dist(M.pos(i), f) >= 3 and M.dist(M.pos(i), f) <= 5: hav = i
+	if ok_fant("hav ved fienden", hav >= 0):
+		var s := M.spawn(0, "nsub", M.pos(hav))
+		var v := M.spawn(1, "tank", f)
+		M.index()
+		ok("atomubåten er skjult", not M.sees(1, s))
+		s.mv = M.max_mv(s)
+		M.look(0)
+		v.hp = v.T.hp
+		var ser := M.spawn(0, "recon", M.pos(hav))
+		ok("sender missiler mot land", M.can_shoot(s) and M.target(s, M.idx(f.x, f.y)) == v)
+		ok("går ikke til angrep på land selv", not M.can_hit(s, v, M.idx(f.x, f.y)))
+		M.shoot(s, M.idx(f.x, f.y))
+		ok("bare én gang per runde", not M.can_shoot(s))
+		rydd([s, ser])
+		if M.by_id(v.id): rydd([v])
+	# Satellitt
+	ok("satellitt krever forskning", not M.can_build(c, "satellite"))
+	M.players[0].tech["satellitt"] = 1
+	ok("satellitt kan bygges", M.can_build(c, "satellite"))
+	M.players[0].seen.fill(0)
+	c.prod = "satellite"
+	c.work = M.SAT.cost
+	c.dmg = 0
+	M.begin_turn(0)
+	ok("satellitten er i bane, og byen bygger infanteri", M.players[0].sats.size() == 1 and c.prod == "army")
+	var fri := Array(M.look(0))
+	var x0 := M.sat_start(M.players[0].sats[0])
+	ok("ser hele båndet", range(M.SAT.width).all(func(d: int) -> bool: return range(M.H).all(func(y: int) -> bool: return fri[y * M.W + posmod(x0 + d, M.W)])))
+	ok("ser ikke utenfor båndet", fri.count(0) > M.W * M.H / 3)
+	M.turn += 1
+	ok("båndet flytter seg", M.sat_start(M.players[0].sats[0]) == posmod(x0 + M.SAT.step, M.W))
+	M.players[0].sats.append([M.turn, 3])
+	ok("høyst to om gangen", not M.can_build(c, "satellite"))
+	M.turn += M.SAT.rounds - 1
+	M.begin_turn(0)
+	ok("den eldste faller ned først", M.players[0].sats.size() == 1)
+	M.players[0].sats.clear()
+	# Oppskyting
+	for P in M.players: P.seen.fill(1)
+	var fq := rundt_rute(Vector2i(f.x, f.y))
+	var mål := M.idx(f.x, f.y)
+	var langt := M.pos(range(M.W * M.H).filter(func(i: int) -> bool: return M.walkable(i) and not M.city[i] and M.dist(M.pos(i), f) > 6 and M.dist(M.pos(i), c) > 2)[0])
+	var silo := M.spawn(0, "silo", langt)
+	ok("ikke for nær siloen", not M.launch(silo, M.idx(langt.x, langt.y)).ok and M.by_id(silo.id) != null)
+	M.players[0].seen[mål] = 0
+	ok("målet må være utforsket", not M.launch(silo, mål).ok)
+	M.players[0].seen[mål] = 1
+	var tapt: int = M.players[0].lost
+	f.size = 4; f.ind = 1; f.wall = 2; f.bar = 1; f.dmg = 0; f.work = 5
+	var i_by := M.spawn(1, "tank", f)
+	var nær_by := M.spawn(1, "army", fq)
+	M.battles.clear()
+	ok("skyter opp", M.launch(silo, mål).ok)
+	ok("siloen er brukt, men ikke tapt i kamp", not M.by_id(silo.id) and M.players[0].lost == tapt)
+	ok("motstanderen er varslet", M.hendelser.any(func(h: Dictionary) -> bool: return h.text.begins_with("Atommissil fra")) and M.battles.size() == 1)
+	ok("ingenting skjer før runden er omme", f.size == 4 and M.by_id(i_by.id) != null)
+	var kopi: Dictionary = JSON.parse_string(JSON.stringify(M.til_ordbok()))
+	M.fra_ordbok(kopi)
+	ok("missilet er med i lagringen", M.flights.size() == 1 and M.flights[0].i == mål)
+	c = M.cities[c.id]; f = M.cities[f.id]
+	M.begin_turn(1)
+	ok("treffer ikke i motstanderens runde", M.flights.size() == 1)
+	M.begin_turn(0)
+	ok("byen er ødelagt, men har samme eier", f.size == 2 and not f.ind and not f.wall and not f.bar and f.dmg == M.NUKE.work and f.owner == 1)
+	ok("enhetene i målet og infanteriet ved siden av er tapt", not M.by_id(i_by.id) and not M.by_id(nær_by.id))
+	ok("missilet er brukt opp", M.flights.is_empty())
+	# Skade på naboruten
+	var sterk := M.spawn(1, "fortress", fq)
+	sterk.hp = 6
+	M._detonate(0, mål)
+	ok("sterke enheter på naboruten overlever", M.by_id(sterk.id) != null and sterk.hp == 6 - M.NUKE.dmg)
+	ok("byen blir aldri mindre enn 1", f.size == 1)
+	rydd([sterk])
+	# Missilforsvar
+	var vern := M.spawn(1, "abm", fq)
+	var stanset := 0
+	for k in 300:
+		f.size = 5
+		if not M.by_id(vern.id): vern = M.spawn(1, "abm", fq)
+		M.flights.append({ o = 0, i = mål })
+		M._land(0)
+		if f.size == 5: stanset += 1
+	ok("missilforsvaret stanser om lag 70 %", stanset > 180 and stanset < 240)
+	if not M.by_id(vern.id): vern = M.spawn(1, "abm", fq)
+	f.size = 5
+	M.flights.append({ o = 1, i = mål })
+	M._land(1)
+	ok("stanser ikke egne missiler", f.size == 3)
+	# Motstanderen går unna et missil
+	for u in M.units.duplicate(): M.kill(u)
+	M.players[1].human = false
+	M.flights = [{ o = 0, i = mål }] as Array[Dictionary]
+	var redd := M.spawn(1, "tank", fq)
+	KI.enkle = []
+	KI.run(1)
+	ok("motstanderen trekker seg unna", M.by_id(redd.id) != null and M.dist(redd, f) > M.NUKE.radius)
+	M.flights.clear()
+	# Eldre spill får uran
+	kopi = JSON.parse_string(JSON.stringify(M.til_ordbok()))
+	kopi.res = kopi.res.filter(func(q: Dictionary) -> bool: return q.k != "uran")
+	kopi.erase("flights")
+	for P: Dictionary in kopi.players: P.erase("sats")
+	M.fra_ordbok(kopi)
+	ok("eldre spill får uran", M.res.any(func(q: Dictionary) -> bool: return q.k == "uran") and M.flights.is_empty())
+
+func fasevalg() -> void:
+	# Alle 15 utvalg: bare valgte faser, alt kan forskes fram, og den siste fasen kan nås
+	for b in range(1, 16):
+		var valgt := range(1, 5).filter(func(e: int) -> bool: return b & (1 << (e - 1)))
+		M.create({ size = "liten", rivals = 1, seed = 5, eras = valgt })
+		ok("starter i den første valgte fasen", M.era(0) == valgt[0])
+		ok("uran bare med fase 4", M.res.any(func(q: Dictionary) -> bool: return q.k == "uran") == valgt.has(4))
+		var n := 0
+		while M.open(0):
+			var t: String = M.open(0)[0]
+			ok("bare teknologi fra valgte faser", valgt.has(M.TECHS[t].era))
+			M.players[0].tech[t] = 1
+			n += 1
+		ok("alt i de valgte fasene kan forskes fram", n == M.TECHS.values().filter(func(t: Dictionary) -> bool: return valgt.has(t.era)).size() and M.era(0) == valgt[-1])
+		var c: By = M.cities.filter(func(q: By) -> bool: return q.owner == 0)[0]
+		c.coastal = true; c.bar = 1
+		for q in M.res: q.owner = 0
+		for i: int in M.neigh(M.idx(c.x, c.y)):
+			if M.walkable(i): M.pave(i, 0, "rail")
+		for t: String in M.TYPES: ok("%s følger fasene" % t, M.can_build(c, t) == M.in_game(t))
+		ok("lagres", JSON.parse_string(JSON.stringify(M.til_ordbok())).eras.size() == valgt.size())
+	M.create({ size = "liten", rivals = 1, seed = 5, eras = [4, 2] })
+	ok("krav fra en utelatt fase arves", M.reqs("satellitt") == ["haub"] or M.reqs("satellitt") == M.reqs("rakett"))
+	var q: Dictionary = JSON.parse_string(JSON.stringify(M.til_ordbok()))
+	M.fra_ordbok(q)
+	ok("utvalget følger med lagringen", M.eras == [2, 4])
+	q.erase("eras")
+	M.fra_ordbok(q)
+	ok("eldre spill har alle fasene", M.eras == [1, 2, 3, 4])
+
+func ok_fant(navn: String, v: bool) -> bool:
+	ok("fant " + navn, v)
+	return v
+
+func rundt_rute(p: Vector2i) -> Vector2i: ## en ledig naborute på land
+	for j in M.nabo[M.idx(p.x, p.y)]:
+		if M.walkable(j) and not M.at(j) and not M.city[j]: return M.pos(j)
+	return Vector2i(-1, -1)
+
+func avskjæring() -> void:
+	M.create({ size = "liten", rivals = 1, seed = 5 })
+	for P in M.players: P.human = true
+	var c: By = M.cities.filter(func(q: By) -> bool: return q.owner == 1)[0]
+	var nær_by := func(d: int) -> Vector2i: # en rute uten by eller enheter så langt fra byen
+		for i in M.ter.size():
+			if M.dist(M.pos(i), c) == d and not M.city[i] and not M.at(i): return M.pos(i)
+		return Vector2i(-1, -1)
+	var j := M.spawn(1, "fighter", c)
+	var ute := M.spawn(1, "fighter", nær_by.call(3))
+	ok("bare jagerfly på en base kan avskjære", M.guard(j).ok and not M.guard(ute).ok and not M.guard(M.at(M.idx(c.x, c.y))[0]).ok)
+	rydd([ute])
+	for l: Array in [["bomber", 0.784], ["fighter", 0.5]]: # best av tre runder med 70 % og 50 %
+		var ned := 0
+		for k in 400:
+			if not M.by_id(j.id):
+				j = M.spawn(1, "fighter", c)
+				M.guard(j)
+			j.hp = 2; j.bombed = 0; j.xp = 0
+			var b := M.spawn(0, l[0], nær_by.call(2))
+			M.look(1)
+			var død := M.flak(b)
+			if død: ned += 1
+			if k < 30:
+				ok("ett av flyene går tapt", død == (M.by_id(b.id) == null) and død == (M.by_id(j.id) != null))
+				ok("jagerflyet blir på basen", not død or (j.x == c.x and j.y == c.y and j.ord == "intercept" and j.bombed == 1))
+			rydd([b])
+		ok("sjansen for å avskjære %s stemmer" % l[0], nær(ned / 400.0, l[1], 0.08))
+	if not M.by_id(j.id): j = M.spawn(1, "fighter", c)
+	M.guard(j)
+	j.hp = 2; j.bombed = 1
+	var b := M.spawn(0, "bomber", nær_by.call(2))
+	M.look(1)
+	ok("bare én utrykning per runde", not M.flak(b) and b.hp == 2 and j.hp == 2)
+	M.begin_turn(1)
+	ok("klar igjen neste runde, med samme ordre", not j.bombed and j.ord == "intercept")
+	rydd([b])
+	b = M.spawn(0, "bomber", nær_by.call(6 + 1))
+	M.look(1)
+	ok("ikke utenfor rekkevidden", not M.flak(b) and not j.bombed)
+	rydd([b])
+	b = M.spawn(0, "bomber", nær_by.call(6))
+	M.look(1)
+	ok("ikke mot fly det ikke ser", M.sees(1, b) or (not M.flak(b) and not j.bombed))
+	rydd([b])
+	b = M.spawn(1, "bomber", nær_by.call(2))
+	ok("ikke mot egne fly", not M.flak(b) and not j.bombed)
+	rydd([b])
+	var lagret := Enhet.fra_ordbok(JSON.parse_string(JSON.stringify(j.til_ordbok())))
+	ok("ordren blir lagret", lagret.ord == "intercept")
+	var ved: Vector2i = nær_by.call(1)
+	M.cur = 1
+	ok("ordren oppheves når flyet flytter", M.step(j, ved.x, ved.y).ok and j.ord == "")
+
+func faser_og_forsyning() -> void:
+	for kart: Array in [["liten", 1], ["middels", 3], ["stor", 2]]:
+		for frø in range(1, 6):
+			M.create({ size = kart[0], rivals = kart[1], seed = frø, jevnt = false })
+			var terreng := M.ter.duplicate()
+			var antall_før := M.res.size()
+			M.create({ size = kart[0], rivals = kart[1], seed = frø })
+			ok("forekomstene endrer ikke terrenget", M.ter == terreng and M.res.size() >= antall_før and M.res.size() <= antall_før + 2)
+			for c in M.cities:
+				if c.owner < 0: continue
+				for k in ["jern", "olje"]:
+					ok("hovedstaden har %s i nærheten" % k, M.res.any(func(q: Dictionary) -> bool: return q.k == k and M.dist(q, c) <= M.NEAR and M.comp[M.idx(q.x, q.y)] == M.comp[M.idx(c.x, c.y)]))
+			var brukt := {}
+			for q in M.res:
+				var i := M.idx(q.x, q.y)
+				ok("forekomsten står på ledig land", M.walkable(i) and M.ter[i] != M.MYR and not M.city[i] and not brukt.has(i) and M.res_at[i] == q or M.high[i] == M.PEAK)
+				brukt[i] = true
+	M.create({ size = "liten", rivals = 1, seed = 5 })
+	var P := M.players[0]
+	P.human = true
+	var c: By = M.cities.filter(func(q: By) -> bool: return q.owner == 0)[0]
+	c.coastal = true
+	# Faser
+	ok("starter i fase 1", M.era(0) == 1 and M.open(0).all(func(t: String) -> bool: return M.TECHS[t].era == 1))
+	ok("nok teknologier i hver fase", range(1, M.ERAS.size()).all(func(e: int) -> bool: return M.TECHS.values().filter(func(t: Dictionary) -> bool: return t.era == e).size() >= M.ERAS[e - 1].need))
+	ok("ingen teknologi krever noe fra en senere fase", M.TECHS.values().all(func(t: Dictionary) -> bool: return t.req.all(func(r: String) -> bool: return M.TECHS[r].era <= t.era)))
+	for t in ["stal", "fort"]: P.tech[t] = 1
+	ok("to teknologier er ikke nok", M.era(0) == 1 and not M.open(0).has("masse"))
+	P.goal = "rekk3"; P.rp = 100
+	M.begin_turn(0)
+	ok("den tredje åpner fase 2", M.era(0) == 2 and M.open(0).has("masse") and M.hendelser.any(func(h: Dictionary) -> bool: return h.text.begins_with("Ny fase")))
+	for t in ["fly", "masse", "bombe", "ubat"]: P.tech[t] = 1
+	ok("fase 3 er stengt med tre fra fase 2", M.era(0) == 2 and not M.open(0).has("sam"))
+	P.tech["artilleri"] = 1
+	ok("fire åpner fase 3", M.era(0) == 3 and M.open(0).has("sam"))
+	ok("motstanderen er fortsatt i fase 1", M.era(1) == 1)
+	# Forsyning
+	for q in M.res: q.owner = -1
+	ok("slagskip og bombefly krever forsyning", not M.can_build(c, "battleship") and not M.can_build(c, "bomber") and M.can_build(c, "fighter") and M.can_build(c, "tank") and M.can_build(c, "destroyer"))
+	var jern: Array = M.res.filter(func(q: Dictionary) -> bool: return q.k == "jern")
+	jern[0].owner = 0
+	ok("jern åpner for slagskip, ikke bombefly", M.can_build(c, "battleship") and not M.can_build(c, "bomber"))
+	var flåte := []
+	for k in M.SUPPLY - 1: flåte.append(M.spawn(0, "battleship", c))
+	M.set_prod(c, "battleship")
+	ok("byen kan fortsette på den siste plassen", M.can_build(c, "battleship") and M.used(0, "jern") == M.SUPPLY)
+	var annen: By = M.cities.filter(func(q: By) -> bool: return q.owner < 0)[0]
+	annen.owner = 0; annen.coastal = true
+	ok("det som bygges i andre byer, regnes med", not M.can_build(annen, "battleship"))
+	annen.owner = -1
+	c.work = 1000
+	M.begin_turn(0)
+	ok("den siste blir bygget, og byen bytter til infanteri", M.used(0, "jern", false) == M.SUPPLY and c.prod == "army")
+	flåte = M.units.filter(func(u: Enhet) -> bool: return u.t == "battleship")
+	ok("alle er forsynt", M.unsupplied(0).is_empty())
+	jern[1].owner = 0
+	M.set_prod(c, "battleship")
+	jern[1].owner = -1
+	c.work = M.TYPES.battleship.cost - 1
+	M.begin_turn(0)
+	ok("byen venter når forsyningen er tapt", M.stuck(c) and c.prod == "battleship" and M.used(0, "jern", false) == M.SUPPLY and M.hendelser[-1].text.contains("jern"))
+	M.begin_turn(0)
+	jern[1].owner = 0
+	M.begin_turn(0)
+	ok("og leverer når den er tilbake", not M.stuck(c) and M.used(0, "jern", false) == M.SUPPLY + 1)
+	jern[1].owner = -1
+	flåte = M.units.filter(func(u: Enhet) -> bool: return u.t == "battleship")
+	ok("den nyeste mangler forsyning", M.unsupplied(0).keys() == [flåte[-1].id])
+	for u: Enhet in flåte: u.hp = 5
+	M.begin_turn(0)
+	ok("uten forsyning blir den ikke reparert", flåte[-1].hp == 5 and flåte[0].hp == 7)
+	# Nærmeste by
+	ok("enhet i byen er framme", M.nearest_home(flåte[0]) == M.idx(c.x, c.y))
+	var ute := M.spawn(0, "army", rundt(c))
+	ok("infanteri finner hjem", M.nearest_home(ute) == M.idx(c.x, c.y))
+	var fly := M.spawn(0, "fighter", rundt(c))
+	ok("fly finner nærmeste landingsplass", M.nearest_home(fly) == M.idx(c.x, c.y))
+
+func _regler() -> void:
 	M.create({ size = "liten", rivals = 1, seed = 5 })
 	var elver := M.river.duplicate()
 	M.create({ size = "liten", rivals = 1, seed = 5, myr = false })
@@ -310,7 +1000,7 @@ func regler() -> void:
 		ok("hvert nivå gjør stormingen vanskeligere", s < forrige)
 		forrige = s
 	for hva: String in M.PARTS:
-		if hva == "fortress": continue # står ikke i byer, se lenger ned
+		if hva in ["fortress", "city"]: continue # festningen prøves lenger ned, og byskade i byskade_og_vekst
 		var felt: String = { industry = "ind", wall = "wall", barracks = "bar" }[hva]
 		by.set(felt, 1 if hva == "barracks" else 3)
 		for k in 80:

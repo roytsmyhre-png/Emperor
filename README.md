@@ -23,6 +23,8 @@ Spillet er laget i Godot 4.8. All tekst i spillet er på norsk.
 - [Artilleri](#artilleri)
 - [Fly og luftvern](#fly-og-luftvern)
 - [Sjøen](#sjøen)
+- [Miner](#miner)
+- [Atomvåpen og satellitter](#atomvåpen-og-satellitter)
 - [Infiltratører](#infiltratører)
 - [Forskning](#forskning)
 - [Forekomster](#forekomster)
@@ -54,12 +56,13 @@ På startskjermen velger du:
 | Verden | Liten (40 × 28 ruter), middels (56 × 36) eller stor (72 × 46) |
 | Motstandere | 1, 2 eller 3 |
 | Motstand | Lett, normal, hard eller brutal. Se [Motstanderne](#motstanderne) |
+| Faser | Hvilke av de fire fasene spillet skal inneholde. Alle er på fra starten. Se [Velge faser](#velge-faser) |
 
 Kartet lages tilfeldig hver gang. En liten verden har rundt 17 byer, en middels rundt 31 og en stor rundt 50.
 
 Spillet lagres i `%APPDATA%\Godot\app_userdata\Emperor\lagring.json` ved starten av hver runde, ved enkelte valg underveis og når du lukker vinduet. Det finnes én lagringsplass, så et nytt spill erstatter det gamle.
 
-Eldre lagrede spill kan åpnes og spilles videre. Er spillet lagret før elver og fjellhøyder kom, får det ikke elver, og alle fjellene har høyde 1. Myr finnes bare i spill som er startet etter at den kom.
+Eldre lagrede spill kan åpnes og spilles videre. Er spillet lagret før elver og fjellhøyder kom, får det ikke elver, og alle fjellene har høyde 1. Myr finnes bare i spill som er startet etter at den kom. Teknologi du alt har, beholder du, og spillet regner deg som kommet til den fasen. Forekomstene i eldre spill er ikke jevnet ut, så noen enheter kan mangle forsyning. Uran blir lagt ut når du åpner et spill som er lagret før det kom, og eldre spill inneholder alle fasene.
 
 ## Mål
 
@@ -103,6 +106,10 @@ Dra for å flytte kartet, og rull for å zoome. Klikk i minikartet for å hoppe 
 | `B` | Befest |
 | `S` | Skyt på beste mål (artilleri og missilkrysser), eller saboter (infiltratør) |
 | `O` | Hopp over denne runden |
+| `J` | Sett et jagerfly til å avskjære |
+| `K` | Legg en mine (pionerer og minefartøy) |
+| `R` | Rydd en kjent mine på naboruten |
+| `H` | Send til nærmeste egne by. Fly kan også velge flyplass eller hangarskip, og skip velger en havneby |
 | `L` | Last om bord |
 | `C` | Sentrer kartet på valgt enhet eller by |
 | `F` | Fullskjerm av og på |
@@ -142,7 +149,7 @@ Den sterkeste enheten forsvarer ruten. Når landenheter angriper en by med skip 
 
 ### Synsfelt
 
-Byer og de fleste enheter ser to felt. Patruljebåt, jagerfly, SAM-batteri, missilkrysser og infiltratør ser tre, radarstasjon fire og overvåkingsfly seks. Fjernoptikk gir ett felt til, og to for radarstasjonen.
+Byer og de fleste enheter ser to felt. Patruljebåt, jagerfly, SAM-batteri, missilforsvar, missilkrysser, atomubåt og infiltratør ser tre, radarstasjon fire og overvåkingsfly seks. Fjernoptikk gir ett felt til, og to for radarstasjonen.
 
 ## Myr
 
@@ -198,7 +205,7 @@ Velg **Jernbane** i en by og klikk på ruten eller byen den skal gå til, på sa
 
 ## Byer og produksjon
 
-En by produserer hver runde **3 + størrelsen** i poeng, der størrelsen er 1–3. Hovedstaden starter på 3 og nøytrale byer på 1 eller 2. Byene du eier, vokser ett trinn hver 25. runde til de når 3.
+En by produserer hver runde **3 + størrelsen** i poeng, der størrelsen er 1–5. Hovedstaden starter på 3 og nøytrale byer på 1 eller 2. Byene du eier, vokser ett trinn hver 25. runde, til 3 i fase 1, 4 i fase 2 og 5 fra fase 3.
 
 Industri, forekomster og Masseproduksjon øker produksjonen. Prosentene legges sammen.
 
@@ -275,7 +282,13 @@ Byen bruker produksjonen på forskning i stedet for å bygge. Se [Forskning](#fo
 | Infiltratør | 45 | 1 | 1 | 3 | | Skjult for fienden, speider og saboterer. Se [Infiltratører](#infiltratører) |
 | Radarstasjon | 40 | 2 | 1 | 0 | | Ser fire felt |
 | Flyplass | 50 | 2 | 1 | 0 | Flyvning | Plass til fire fly |
-| SAM-batteri | 60 | 2 | 1 | 0 | Luftvernraketter | Skyter på fly innen tre felt |
+| Rakettbatteri | 90 | 2 | 1 | 2 | Rakettartilleri, jern | Sender fire raketter inntil fem felt |
+| Jernbaneartilleri | 130 | 3 | 2 | 3 | Jernbaneartilleri, jern, jernbane ved byen | Skyter seks felt, kan bare flytte langs jernbane |
+| Pionerer | 35 | 1 | 1 | 2 | Minekrig | Legger og rydder miner på land, kan ikke angripe. Se [Miner](#miner) |
+| Kystbatteri | 70 | 2 | 3 | 0 | Kystmissiler, jern | Skyter på skip innen fire felt |
+| SAM-batteri | 60 | 2 | 1 | 0 | Luftvernraketter, jern og olje | Skyter på fly innen tre felt |
+| Missilforsvar | 120 | 2 | 1 | 0 | Missilforsvar, jern | Stanser atommissiler mot mål innen fem felt |
+| Missilsilo | 260 | 3 | 1 | 0 | Atommissiler, uran | Rommer ett atommissil |
 | Festning | 80 | 3 | 1 | 0 | | Verner alle enhetene i ruten, kan utvides til nivå 3 |
 
 ### Luft
@@ -283,9 +296,11 @@ Byen bruker produksjonen på forskning i stedet for å bygge. Se [Forskning](#fo
 | Enhet | Pris | Styrke | Skade | Fart | Krever | Merknad |
 |---|---|---|---|---|---|---|
 | Jagerfly | 40 | 2 | 1 | 10 | Flyvning | Drivstoff til 20 felt |
-| Bombefly | 70 | 2 | 1 | 8 | Bombefly | Drivstoff til 20 felt, kan ikke lande på hangarskip |
-| Torpedobomber | 70 | 2 | 6 mot skip | 8 | Flytorpedoer | Drivstoff til 20 felt, angriper bare skip til havs |
-| Overvåkingsfly | 60 | 2 | – | 10 | Langdistansefly | Ser seks felt, inntil fem runder i luften, kan ikke lande på hangarskip |
+| Jetjager | 80 | 3 | 1 | 14 | Jetmotorer, olje | Drivstoff til 28 felt, treffer 15 prosentpoeng bedre |
+| Jagerbomber | 110 | 3 | 1 | 12 | Jagerbombere, jern og olje | Drivstoff til 24 felt, kan bombe og angripe fly |
+| Bombefly | 70 | 2 | 1 | 8 | Bombefly, olje | Drivstoff til 20 felt, kan ikke lande på hangarskip |
+| Torpedobomber | 70 | 2 | 6 mot skip | 8 | Flytorpedoer, olje | Drivstoff til 20 felt, angriper bare skip til havs |
+| Overvåkingsfly | 60 | 2 | – | 10 | Langdistansefly, olje | Ser seks felt, inntil fem runder i luften, kan ikke lande på hangarskip |
 
 ### Sjø
 
@@ -293,11 +308,13 @@ Byen bruker produksjonen på forskning i stedet for å bygge. Se [Forskning](#fo
 |---|---|---|---|---|---|---|
 | Patruljebåt | 30 | 2 | 1 | 6 | | Rask speider, angriper bare til havs |
 | Transport | 50 | 3 | 1 | 4 | | Frakter seks landenheter, kan ikke angripe |
+| Minefartøy | 50 | 3 | 1 | 4 | Minekrig | Legger og rydder miner til havs, kan ikke angripe. Se [Miner](#miner) |
 | Destroyer | 60 | 5 | 1 | 5 | Stålskrog | Oppdager ubåter på to felt, kan angripe land |
-| Ubåt | 60 | 3 | 3 | 4 | Dykkerteknikk | Skjult til fienden er nær, angriper bare skip til havs |
-| Hangarskip | 100 | 8 | 1 | 4 | Hangarskip | Frakter seks jagerfly og torpedobombere, angriper bare til havs |
-| Slagskip | 140 | 12 | 2 | 4 | Skipskanoner | Kan bombardere enheter på land |
-| Missilkrysser | 240 | 14 | 2 | 5 | Styrte missiler | Sender missiler mot land og sjø, skyter på fly og oppdager ubåter. Se [Missilkrysser](#missilkrysser) |
+| Ubåt | 60 | 3 | 3 | 4 | Dykkerteknikk, jern | Skjult til fienden er nær, angriper bare skip til havs |
+| Atomubåt | 190 | 6 | 3 | 7 | Kjernefysikk, uran | Skjult som en ubåt, sender to missiler inntil fem felt |
+| Hangarskip | 100 | 8 | 1 | 4 | Hangarskip, jern | Frakter seks fly, men ikke bombefly og overvåkingsfly, angriper bare til havs |
+| Slagskip | 140 | 12 | 2 | 4 | Skipskanoner, jern | Kan bombardere enheter på land |
+| Missilkrysser | 240 | 14 | 2 | 5 | Styrte missiler, jern og olje | Sender missiler mot land og sjø, skyter på fly og oppdager ubåter. Se [Missilkrysser](#missilkrysser) |
 
 ### Reparasjon
 
@@ -404,21 +421,46 @@ Velger du en general, eller en enhet som får støtte, viser en grønn ramme rek
 - Kan også skyte ned nivåene på en festning, med samme sjanse.
 - Kan ikke gå til vanlig angrep, innta byer eller treffe fly i lufta.
 
+**Rakettbatteriet** følger de samme reglene, med disse forskjellene:
+
+- Det sender **fire raketter** per runde og når **fem felt**, uansett forskning på artilleri.
+- Hver rakett har 50 % grunnsjanse for å treffe.
+- Det kan ikke skyte på forsvarsverk eller festninger, så artilleri trengs fortsatt ved beleiring.
+
+**Jernbaneartilleriet** følger også reglene for artilleri, med disse forskjellene:
+
+- Det når **seks felt**, uansett forskning på artilleri, og hvert treff gjør **2 i skade**.
+- Det kan bare flytte langs jernbane og mellom byer jernbanen går til, og kan ikke lastes på skip.
+- Det kan bare bygges i en by der det går jernbane ut fra byen.
+
 ## Fly og luftvern
 
-Fly må være i en egen by når drivstoffet er slutt, ellers styrter de når runden avsluttes. De kan også lande på flyplass, og jagerfly og torpedobombere kan lande på hangarskip. Drivstoffet fylles ved landing.
+Fly må være i en egen by når drivstoffet er slutt, ellers styrter de når runden avsluttes. De kan også lande på flyplass, og alle utenom bombefly og overvåkingsfly kan lande på hangarskip. Drivstoffet fylles ved landing.
 
 **Flyplassen** har plass til fire fly. Flyene på den teller ikke mot grensen på to enheter i ruten. Den forsvarer seg som infanteri, og **ødelegges den, går flyene på den tapt**.
 
 **Bombefly** angriper fra naboruten, én gang per runde. De kan ramme:
 
 - enheter, radarstasjoner, flyplasser og SAM-batterier
-- industri i en by, ett trinn per treff
+- selve byen, så produksjonen stanser til skaden er reparert
 - forsvarsverk i en by, ett nivå per treff
 - kasernen i en by, som går tapt ved ett treff
 - nivåene på en festning, ett per treff
 
-Sjansen for å treffe industri, forsvarsverk, kaserne eller festningsnivå er 60 %, og øker med rangen. Garnisonen skyter tilbake. Når bombeflyet angriper, har det bare halv risiko for å bli truffet. Mot jagerfly gjelder vanlige regler begge veier.
+Sjansen for å treffe by, forsvarsverk, kaserne eller festningsnivå er 60 %, og øker med rangen. Garnisonen skyter tilbake. Når bombeflyet angriper, har det bare halv risiko for å bli truffet. Mot jagerfly gjelder vanlige regler begge veier.
+
+**Byskade:** Hvert treff på en by koster 20 produksjonspoeng å reparere, opp til 60. Byen reparerer seg selv før den gjør noe annet, så produksjon, forskning og vekst står så lenge. En by som produserer 8 poeng, mister altså to og en halv runde per treff. Branner og røyk på kartet viser at en by er skadet. Industrien går ikke lenger tapt av bomber.
+
+**Jetjageren** er raskere og sterkere enn jagerflyet og avskjærer innen ni felt.
+
+**Jagerbomberen** kan bombe det samme som bombeflyet, men også angripe fly i lufta. Den forsvarer seg som et jagerfly, så avskjæring gir ingen fordel mot den. Den har ett angrep per runde.
+
+**Avskjæring:** Jagerfly og jetjagere i en by, på flyplass eller på hangarskip kan settes til å avskjære med `J`. Da rykker de ut av seg selv mot fiendtlige fly, én gang per runde, også når flyene bare passerer. Jagerfly rekker seks felt og jetjagere ni.
+
+- Du må kunne se flyet, så radarstasjoner gjør forsvaret bedre.
+- Kampen går til ett av flyene er skutt ned. Flyet på vakt har 20 prosentpoeng bedre treffsjanse mot bombefly, torpedobombere og overvåkingsfly. Uten erfaring og generaler stanser det 78 % av bombeflyene og halvparten av jagerflyene.
+- Etterpå er det tilbake på basen. Ordren gjelder til du flytter flyet.
+- Flere jagerfly rykker ut etter hverandre hvis det første blir skutt ned.
 
 **Torpedobombere** angriper skip til havs fra naboruten, én gang per runde. Hvert treff gir 6 i skade, så ett treff senker en destroyer og to senker et slagskip. Når flyet angriper, har det halv risiko for å bli truffet. Uten erfaring og generaler er sjansen for å vinne omtrent 89 % mot destroyer og ubåt, 74 % mot hangarskip og 44 % mot slagskip. Flyet kan ikke angripe noe på land, i byer eller i luften, og må finne en ubåt før det kan angripe den.
 
@@ -432,7 +474,11 @@ For å frakte tropper bygger du et transportskip i en havneby og trykker **Last 
 
 Fra skipet går enhetene i land på en naborute. Både ombordstigning fra kysten og landgang bruker opp bevegelsen. Et skip som går inn i en havneby, losser alt. Går et skip tapt, går lasten med.
 
-Ubåter er usynlige til en fiende er på naboruten, eller en destroyer eller missilkrysser er innen to felt. I byer er de synlige.
+Ubåter er usynlige til en fiende er på naboruten, eller en destroyer eller missilkrysser er innen to felt. I byer er de synlige. Det samme gjelder atomubåter, som i tillegg kan sende to missiler per runde mot mål på land og sjø inntil fem felt unna, etter samme regler som [missilkrysseren](#missilkrysser).
+
+### Kystbatteri
+
+Kystbatteriet settes ut på kartet som en radarstasjon, og skyter av seg selv på fiendtlige skip som seiler eller angriper innen fire felt. Det har to skudd per runde. Hvert treffer med 60 % sjanse og gjør 3 i skade, så ett treff senker et transportskip med alt om bord. Batteriet skyter bare på skip du kan se, og ikke på skip i havn. Kjente fiendtlige batterier får en rød ramme på kartet når du har valgt et skip.
 
 ### Skip i havn
 
@@ -454,6 +500,38 @@ Missilkrysseren er sterkere enn slagskipet og koster 240 poeng mot 140. Den har 
 - **Ubåtjakt:** Den oppdager ubåter på to felt, som en destroyer.
 
 Missilene kan ikke treffe fly i lufta, og ikke ødelegge forsvarsverk eller festningsnivåer.
+
+## Miner
+
+Miner krever Minekrig. **Pionerer** legger dem på land, og **minefartøy** legger dem til havs. Begge har med fire miner og fyller opp ved rundestart i en egen by. Minefartøyet trenger en havneby.
+
+- Velg *Legg mine* (`K`) i ruten enheten står på. Det tar resten av runden. Det er plass til én mine i hver rute, og ingen i byer.
+- Fienden ser ikke minen. Går en fiendtlig enhet inn i ruten, går den av med **60 %** sjanse.
+- En mine som går av, gjør **1 i skade på land** og **3 til havs**, stanser enheten for runden og er brukt opp. Et transportskip går tapt med lasten.
+- En mine som ikke går av, blir liggende, men er oppdaget av dem som passerte.
+- Egne enheter og fly går trygt.
+
+Pionerer og minefartøy ser skjulte miner innen **to felt**. Fra naboruten kan de rydde en kjent mine med *Rydd mine* (`R`). Det lykkes alltid, men tar resten av runden. Veivalget går utenom kjente miner der omveien er rimelig, og marsjordrer stanser foran dem.
+
+## Atomvåpen og satellitter
+
+Alt dette hører til fase 4, Atomalder.
+
+**Satellitter** krever Satellitter i forskningen og bygges i en by for 150 poeng. Hver satellitt ser alt i et bånd på 12 felt fra nord til sør. Båndet flytter seg sju felt østover hver runde og begynner på nytt fra vest. Satellitten virker i 30 runder, og du kan ha to om gangen. Ubåter og infiltratører er fortsatt skjult. Stiplede linjer på kartet viser båndet.
+
+**Atommissiler** skytes opp fra en missilsilo, som plasseres på kartet som en radarstasjon.
+
+1. Velg siloen og trykk *Velg mål* (`S`).
+2. Klikk på en utforsket rute, minst tre felt fra siloen. Panelet viser hva som blir rammet.
+3. Trykk *Skyt opp*, eller klikk på ruten igjen.
+
+Missilet treffer når runden kommer tilbake til den som skjøt. Alle rikene blir varslet, og kartet viser målet, så alle rekker å flytte seg unna i én runde.
+
+- Alle enheter i ruten går tapt. Enheter på naborutene tar **4 i skade**. Det gjelder også dine egne.
+- En by i området mister to størrelser, all industri, forsvarsverk og kaserne, og må reparere for 120 poeng. Den bytter ikke eier.
+- Siloen er brukt opp etterpå. Den kan ødelegges eller saboteres før den skyter.
+
+**Missilforsvar** prøver å stanse hvert fiendtlige atommissil som skal treffe innen fem felt fra batteriet. Hvert batteri lykkes i 70 % av tilfellene, så to batterier stanser omtrent 91 %.
 
 ## Infiltratører
 
@@ -492,24 +570,57 @@ Du forsker på én teknologi om gangen. Hver runde får du:
 - 2 poeng for hvert observatorium
 - halve produksjonen, rundet ned, fra hver by som er satt til forskning
 
-| Teknologi | Poeng | Krever | Gir |
-|---|---|---|---|
-| Flyvning | 45 | | Jagerfly og flyplasser |
-| Stålskrog | 45 | | Destroyere |
-| Bunkerteknikk | 60 | | Alle byene dine blir vanskeligere å innta |
-| Riflede løp | 80 | | Artilleri skyter tre felt |
-| Dykkerteknikk | 95 | Stålskrog | Ubåter |
-| Langdistansefly | 90 | Flyvning | Overvåkingsfly |
-| Fjernoptikk | 95 | Flyvning | Enheter og byer ser ett felt lenger |
-| Luftvernraketter | 100 | Flyvning | SAM-batterier |
-| Bombefly | 110 | Flyvning | Bombefly |
-| Flytorpedoer | 110 | Flyvning og Stålskrog | Torpedobombere |
-| Masseproduksjon | 130 | Stålskrog | 25 % mer produksjon i alle byer |
-| Hangarskip | 150 | Flyvning og Stålskrog | Hangarskip |
-| Motorisering | 150 | Masseproduksjon | Infanteri går tre felt, panser og generaler seks |
-| Haubitser | 160 | Riflede løp | Artilleri skyter fire felt |
-| Skipskanoner | 180 | Masseproduksjon | Slagskip |
-| Styrte missiler | 240 | Masseproduksjon og Luftvernraketter | Missilkryssere |
+### Faser
+
+Teknologiene er delt i fire faser. Den neste åpnes når du kan nok teknologier fra den forrige. Motstanderne følger de samme fasene.
+
+| Fase | Åpnes med |
+|---|---|
+| 1. Mobilisering | Fra starten |
+| 2. Industrikrig | 3 teknologier fra fase 1 |
+| 3. Jet og missil | 4 teknologier fra fase 2 |
+| 4. Atomalder | 3 teknologier fra fase 3 |
+
+Fase 2 kommer vanligvis rundt runde 20, fase 3 rundt runde 50 og fase 4 mellom runde 60 og 100.
+
+### Velge faser
+
+På startskjermen velger du hvilke av de fire fasene spillet skal inneholde. Minst én må være med.
+
+- Teknologi og enheter fra faser du slår av, finnes ikke i spillet, heller ikke for motstanderne. Uran finnes bare når fase 4 er med.
+- Spillet starter i den første fasen du har valgt, og går rett til den neste som er med.
+- Krever en teknologi noe fra en fase som er slått av, gjelder kravene til den teknologien i stedet.
+- Enheter uten krav til forskning er alltid med. Det samme er jern, olje og observatorier.
+- Valget følger spillet og kan ikke endres underveis.
+
+| Fase | Teknologi | Poeng | Krever | Gir |
+|---|---|---|---|---|
+| 1 | Flyvning | 25 | | Jagerfly og flyplasser |
+| 1 | Stålskrog | 25 | | Destroyere |
+| 1 | Bunkerteknikk | 30 | | Alle byene dine blir vanskeligere å innta |
+| 1 | Riflede løp | 35 | | Artilleri skyter tre felt |
+| 1 | Fjernoptikk | 40 | Flyvning | Enheter og byer ser ett felt lenger |
+| 2 | Langdistansefly | 55 | Flyvning | Overvåkingsfly |
+| 2 | Dykkerteknikk | 60 | Stålskrog | Ubåter |
+| 2 | Minekrig | 60 | Bunkerteknikk | Pionerer og minefartøy |
+| 2 | Bombefly | 70 | Flyvning | Bombefly |
+| 2 | Flytorpedoer | 70 | Flyvning og Stålskrog | Torpedobombere |
+| 2 | Masseproduksjon | 80 | Stålskrog | 25 % mer produksjon i alle byer |
+| 2 | Motorisering | 90 | Masseproduksjon | Infanteri går tre felt, panser og generaler seks |
+| 2 | Hangarskip | 90 | Flyvning og Stålskrog | Hangarskip |
+| 2 | Haubitser | 90 | Riflede løp | Artilleri skyter fire felt |
+| 2 | Skipskanoner | 110 | Masseproduksjon | Slagskip |
+| 2 | Jernbaneartilleri | 110 | Haubitser | Jernbaneartilleri |
+| 3 | Luftvernraketter | 90 | Flyvning | SAM-batterier |
+| 3 | Kystmissiler | 80 | Luftvernraketter | Kystbatterier |
+| 3 | Rakettartilleri | 100 | Haubitser | Rakettbatterier |
+| 3 | Jetmotorer | 110 | Flyvning og Masseproduksjon | Jetjagere |
+| 3 | Jagerbombere | 120 | Jetmotorer og Bombefly | Jagerbombere |
+| 3 | Styrte missiler | 160 | Masseproduksjon og Luftvernraketter | Missilkryssere |
+| 4 | Missilforsvar | 100 | Luftvernraketter | Missilforsvar |
+| 4 | Satellitter | 100 | Rakettartilleri | Satellitter |
+| 4 | Kjernefysikk | 110 | Masseproduksjon og Dykkerteknikk | 10 % mer produksjon for hver uranforekomst, og atomubåter |
+| 4 | Atommissiler | 160 | Kjernefysikk og Satellitter | Missilsiloer |
 
 ## Forekomster
 
@@ -520,6 +631,25 @@ Forekomster ligger spredt på land. Du sikrer dem ved å gå over dem med infant
 | Jern | 6 % mer produksjon i alle byer |
 | Olje | 15 % mer produksjon når byen bygger skip eller fly |
 | Observatorium | 2 forskningspoeng per runde |
+| Uran | 10 % mer produksjon i alle byer når du kan Kjernefysikk |
+
+### Forsyning
+
+Jern, olje og uran er også nødvendige for de beste enhetene. **Hver forekomst forsyner tre enheter, men uran bare to.**
+
+| Trenger | Enheter |
+|---|---|
+| Jern | Ubåt, hangarskip, slagskip, jernbaneartilleri, rakettbatteri, kystbatteri og missilforsvar |
+| Olje | Bombefly, torpedobomber, overvåkingsfly og jetjager |
+| Jern og olje | SAM-batteri, missilkrysser og jagerbomber |
+| Uran | Atomubåt og missilsilo |
+
+- Øverst i vinduet står det hvor mange enheter som bruker forsyningen, og hvor mange den rekker til. Det som er under bygging, regnes med.
+- Er forsyningen brukt opp, kan du ikke bygge flere. Byen viser hva som mangler.
+- Mister du en forekomst, får de eldste enhetene forsyning først. De som ikke får, kan fortsatt kjempe, men blir ikke reparert.
+- En by som er ferdig med en enhet uten forsyning, venter til forekomsten er på plass eller du velger noe annet.
+- Hver hovedstad har minst én jernforekomst og én oljeforekomst innen seks felt på samme landmasse.
+- Uran er sjeldent: det finnes én forekomst på landmassen til hver hovedstad, vanligvis 4–11 felt unna, og én til et tilfeldig sted.
 
 ## Motstanderne
 
@@ -532,11 +662,13 @@ Gulriket, Purpurligaen og Den hvite pakt følger de samme reglene for bevegelse 
 | Hard | 130 % | Ingen | Full |
 | Brutal | 170 % | 50 % raskere forskning. Starter med to infanterienheter og en panser ekstra | Full |
 
-Med full spillestil samler motstanderne tropper før de angriper, velger mål etter hva angrepet er verdt og sjansen for å lykkes, trekker skadde enheter tilbake for reparasjon, vokter utsatte byer og seiler skip ut av havner som er truet fra land.
+Med full spillestil samler motstanderne tropper før de angriper, henter jern og olje de mangler, bomber byer og setter jagerfly til å avskjære, velger mål etter hva angrepet er verdt og sjansen for å lykkes, trekker skadde enheter tilbake for reparasjon, vokter utsatte byer og seiler skip ut av havner som er truet fra land. I fase 4 setter de ut missilforsvar ved de største byene, skyter atommissiler mot verdifulle byer og trekker enheter unna når et missil er på vei.
 
 ## Tips
 
 - Bruk de første enhetene på nærliggende nøytrale byer. Tidlig vekst betyr mest.
+- Sikre jern og olje før fase 2. Uten dem får du verken slagskip eller bombefly.
+- Sikre uranet på landmassen din før fase 4, og sett missilforsvar ved hovedstaden.
 - Bygg industri i trygge byer og forsvarsverk i dem som ligger ved fronten.
 - Ta ned forsvarsverket før du stormer. Artilleri sammen med en enhet som speider, er en trygg start.
 - Ikke samle for mye i en utsatt by. Faller den sterkeste forsvareren, går alt tapt.
@@ -582,6 +714,7 @@ Nesten alle tallene i dette dokumentet står øverst i `motor.gd`:
 |---|---|
 | `TYPES` | Enheter: pris, styrke, skade, fart og synsfelt |
 | `TECHS` | Teknologier, priser og krav |
+| `ERAS`, `SUPPLY`, `NEAR` | Faser, og jern og olje som forsyning |
 | `RANKS`, `RANK_HIT` | Grenser og bonus for rang |
 | `DUG`, `GUN` | Befesting og artilleriets treffsjanse |
 | `HILL_HIT`, `HIGH_MV` | Fjell |
@@ -595,6 +728,11 @@ Nesten alle tallene i dette dokumentet står øverst i `motor.gd`:
 | `BARRACKS`, `DRILL` | Kaserne |
 | `GENERAL`, `GRADES` | Generaler |
 | `SPY` | Infiltratører: skjuling, sabotasje og virkningen av rang |
+| `SHELL`, `GROW`, `CITY_MAX` | Byskade og byvekst |
+| `SCRAMBLE` | Avskjæring med jagerfly |
+| `COAST` | Kystbatterier |
+| `NUKE`, `ABM`, `SAT`, `URAN`, `SUPPLY_URAN` | Atommissiler, missilforsvar, satellitter og uran |
+| `MINE`, `AVOID` | Miner, og hvor lang omvei veivalget tar utenom dem |
 | `SAM`, `SITE`, `BOMB_HIT`, `BOMB_RISK` | Luftvern, stasjoner og bombing |
 | `SIZES`, `DIFF`, `BRUTAL`, `WIN_SHARE` | Kartstørrelser, vanskelighetsgrad og seierskrav |
 
@@ -651,7 +789,7 @@ Fasittesten spiller 16 partier på nytt og sammenligner tilstanden etter hvert t
 .\start.cmd --headless res://test/spor.tscn -- res://test/spor.txt 1 6
 ```
 
-Fasiten er laget med den første utgaven av spillet, før blant annet fjellhøyder, elver, myr, jernbane, festninger, missilkryssere og infiltratører. Testen slår derfor av disse og bruker den enkle spillestilen. Endrer du grunnreglene med vilje, vil den vise avvik. Det finnes ikke noe verktøy for å lage en ny fasit.
+Fasiten er laget med den første utgaven av spillet, før blant annet fjellhøyder, elver, myr, jernbane, festninger, missilkryssere, infiltratører, faser, forsyning, avskjæring, byskade, byer over størrelse 3, jetfly, rakettbatterier, kystbatterier, miner, jernbaneartilleri og atomvåpen. Testen slår derfor av disse og bruker den enkle spillestilen. Endrer du grunnreglene med vilje, vil den vise avvik. Det finnes ikke noe verktøy for å lage en ny fasit.
 
 ### Lage en egen .exe
 

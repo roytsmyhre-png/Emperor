@@ -5,7 +5,7 @@ static var INNSTILLINGER := "user://innstillinger.cfg" ## testene bytter denne
 
 ## Sekunder fra lyden starter til det smeller, så eksplosjonen på kartet kommer samtidig
 const TREFF := { "panser": 0.4, "skipskanon": 0.7, "torpedo": 1.0, "bomber": 0.8, "luftvern": 0.8, "missil": 1.0, "styrt": 1.1, "kanon": 0.34 }
-const FLYTT := { "army": "marsj", "spy": "marsj", "general": "marsj", "artillery": "stridsvogn", "tank": "stridsvogn", "fighter": "jagerfly", "torpedo": "jagerfly", "bomber": "bombefly", "recon": "storfly" }
+const FLYTT := { "army": "marsj", "spy": "marsj", "general": "marsj", "artillery": "stridsvogn", "tank": "stridsvogn", "fighter": "jagerfly", "jet": "jetfly", "strike": "jetfly", "rocket": "stridsvogn", "pioneer": "marsj", "railgun": "tog", "torpedo": "jagerfly", "bomber": "bombefly", "recon": "storfly" }
 const PAUSE := 25.0        ## Stille mellom hver gang marsjen spilles
 const STEMMER := 14        ## Så mange effekter kan høres samtidig
 
@@ -99,9 +99,14 @@ func spill(navn: String, db := 0.0, sted = null, vent := 0.0) -> void:
 func velg(f: Dictionary) -> String:
 	var a: String = f.get("a", "")
 	if a in ["styrt", "sam", "missile"]: return { "styrt": "styrt", "sam": "luftvern" }.get(a, "missil")
+	if a == "atom": return "atom"
+	if a == "launch": return "oppskyting"
+	if a == "mine": return "nedslag%d" % randi_range(1, 2)
+	if a == "railgun": return "skipskanon"
 	var T: Dictionary = Motor.TYPES
 	var i_lufta: bool = f.get("d", "") != "" and T[f.d].dom == Enhetstype.AIR
-	if a == "fighter" or i_lufta: return "luftkamp"
+	if a in ["fighter", "jet"] or i_lufta: return "luftkamp"
+	if a == "strike": return "bomber"
 	if a == "bomber" or a == "torpedo": return a
 	if a == "artillery": return "kanon"
 	if a == "spy" and not f.get("d", ""): return "nedslag%d" % randi_range(1, 2) # sprengladning

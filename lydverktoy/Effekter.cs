@@ -21,12 +21,16 @@ public static class Effekter {
 		d["luftkamp"] = Luftkamp;
 		d["luftvern"] = Luftvern;
 		d["missil"] = Missil;
+		d["atom"] = Atom;
+		d["oppskyting"] = Oppskyting;
 		d["styrt"] = Styrt;
 		d["jagerfly"] = () => Lyd.Ferdig(Forbi(41, 4.2, 125, 45, 2.0, new[] { 96.0 }, 1.0), 0.8, 8500, 1.2);
 		d["bombefly"] = () => Lyd.Ferdig(Forbi(42, 5.6, 82, 90, 2.7, new[] { 71.0, 72.3 }, 0.75), 0.8, 5200, 1.7);
 		d["storfly"] = () => Lyd.Ferdig(Forbi(43, 6.4, 75, 130, 3.0, new[] { 60.0, 60.7, 61.8, 62.4 }, 0.6), 0.75, 4200, 2.0);
+		d["jetfly"] = Jetfly;
 		d["stridsvogn"] = Stridsvogn;
 		d["marsj"] = Marsj;
+		d["tog"] = Tog;
 		d["skip"] = Skip;
 		d["graving"] = Graving;
 		d["ferdig"] = Verksted;
@@ -195,6 +199,37 @@ public static class Effekter {
 		return Lyd.Ferdig(Lyd.Ute(ut, 0.75, 2.8, 1.3), 0.92, 7000, 1.8);
 	}
 
+	static double[] Atom() { // ett hardt smell, så en dyp rullende torden som aldri helt vil gi seg
+		var r = new Random(61);
+		var ut = Tom(8.0);
+		Lyd.Legg(ut, Lyd.Smell(r, 0.06, 45, 3.5), 0.01, 1.6);
+		Lyd.Legg(ut, Lyd.Smell(r, 0.14, 300, 4.0), 0.12, 2.6);
+		var dyp = Filter.Lav(70, 0.9); var mid = Filter.Lav(240); var vind = Filter.Baand(700, 0.5);
+		double rull = 0;
+		for (int i = 0; i < ut.Length; i++) {
+			double t = i / 44100.0, n = Lyd.Hvit(r);
+			rull += (Lyd.Hvit(r) - rull) * 0.0003;
+			double form = Math.Min(1, t * 5) * Math.Exp(-t / 2.3), puls = 1 + rull * 45;
+			ut[i] += (dyp.Kjor(n) * 7.5 + mid.Kjor(n) * 1.5 * Math.Exp(-t / 1.6)) * form * puls + vind.Kjor(n) * 0.5 * Math.Exp(-Math.Pow((t - 1.5) / 0.8, 2));
+		}
+		return Lyd.Ferdig(Lyd.Ute(ut, 0.7, 3.5, 1.5), 0.97, 4200, 2.5);
+	}
+
+	static double[] Oppskyting() { // rakettmotor som tenner, brøler og forsvinner oppover
+		var r = new Random(62);
+		var ut = Tom(5.2);
+		Lyd.Legg(ut, Lyd.Smell(r, 0.03, 60, 1.6), 0.02, 0.8);
+		var dyp = Filter.Lav(120); var bral = Filter.Lav(900); var f = new Filter();
+		double knitr = 0;
+		for (int i = 0; i < ut.Length; i++) {
+			double t = i / 44100.0, n = Lyd.Hvit(r);
+			if (i % 64 == 0) f.Sett(0, 250 + 5200 * Math.Exp(-Math.Max(0, t - 0.9) * 0.9), 0.707, 0);
+			knitr += (Lyd.Hvit(r) - knitr) * 0.02;
+			ut[i] += f.Kjor((dyp.Kjor(n) * 4.5 + bral.Kjor(n) * 1.5 + n * 0.16) * (1 + knitr * 5)) * Math.Min(1, t * 2.5) * Math.Exp(-Math.Max(0, t - 1.1) * 0.75);
+		}
+		return Lyd.Ferdig(Lyd.Ute(ut, 0.6, 2.6, 0.8), 0.88, 7000, 1.8);
+	}
+
 	static double[] Styrt() {
 		var r = new Random(28);
 		var ut = Tom(4.4);
@@ -227,6 +262,26 @@ public static class Effekter {
 	}
 
 	/// Propellfly som passerer. Lyden forsinkes av avstanden, så tonehøyden faller når flyet er forbi.
+	static double[] Jetfly() { // drønn av turbulent luft som stiger brått, passerer og henger igjen
+		var ut = Tom(4.4);
+		var r = new Random(45);
+		double fart = 230, naermest = 70, nar = 1.35, lav = 0, lav2 = 0, dyp = 0, pipe = 0, y = 0, y2 = 0;
+		for (int i = 0; i < ut.Length; i++) {
+			double t = i / 44100.0, x = fart * (t - nar), av = Math.Sqrt(x * x + naermest * naermest);
+			double bak = 0.5 + 0.5 * Math.Tanh(x / 60); // eksosen høres best bakfra
+			double dopp = 1 / (1 + fart * x / av / 340);
+			double w = r.NextDouble() * 2 - 1;
+			lav += (w - lav) * (1 - Math.Exp(-2 * Math.PI * 420 * dopp / 44100)); lav2 += (lav - lav2) * 0.06;
+			dyp += (w - dyp) * (1 - Math.Exp(-2 * Math.PI * 95 * dopp / 44100));
+			pipe += 2 * Math.PI * 2300 * dopp / 44100;
+			double knitring = 1 + 0.5 * lav2 * 6;
+			double v = (2.4 * lav + 5.5 * dyp) * (0.35 + 1.1 * bak) * knitring + 0.35 * w * (0.25 + bak) + 0.05 * (1 - bak) * Math.Sin(pipe);
+			double kutt = 1 - Math.Exp(-2 * Math.PI * (600 + 7000 * Math.Pow(naermest / av, 1.3)) / 44100);
+			y += (v - y) * kutt; y2 += (y - y2) * kutt;
+			ut[i] = y2 * Math.Pow(naermest / av, 0.95) * Math.Min(1, t * 3);
+		}
+		return Lyd.Ferdig(Filter.Hoy(45).Kjor(Lyd.Ute(ut, 0.2, 1.8, 0)), 0.8, 8000, 1.4);
+	}
 	static double[] Forbi(int fro, double lengde, double fart, double naermest, double nar, double[] motorer, double ru) {
 		var ut = Tom(lengde);
 		var r = new Random(fro);
@@ -290,6 +345,24 @@ public static class Effekter {
 			if (m < 2) Lyd.Legg(ut, Slag(r, new[] { 1900.0, 3100, 4300 }, 0.012, 0.05), t + 0.03, 0.03); // utstyr som skrangler
 		}
 		return Lyd.Ferdig(ut, 0.6, 5200, 0.3);
+	}
+
+	static double[] Tog() { // tungt tog: dampstøt som kommer tettere, hjul over skinneskjøter og rumling i bakken
+		var r = new Random(54);
+		double L = 3.6;
+		var ut = Tom(L);
+		Func<double, double> form = t => Math.Min(1, t * 2.2) * Math.Min(1, (L - t) / 1.3);
+		var bunn = Filter.Lav(85, 1.1); var damp = Filter.Baand(620, 0.5); var fres = Filter.Baand(2300, 0.5);
+		double fase = 0;
+		for (int i = 0; i < ut.Length; i++) {
+			double t = i / 44100.0, n = Lyd.Hvit(r);
+			fase += (3.4 + 1.3 * t) / 44100;
+			double q = fase - Math.Floor(fase), stot = Math.Exp(-q * 5.5) * Math.Min(1, q * 25) * ((int)fase % 4 == 0 ? 1.25 : 0.9);
+			ut[i] += (bunn.Kjor(n) * 3.4 + (damp.Kjor(n) * 1.5 + fres.Kjor(n) * 0.4) * stot) * form(t);
+		}
+		for (double t = 0.15; t < L - 0.4; t += 0.52) foreach (double d in new[] { 0.0, 0.11 }) // to aksler over hver skjøt
+			Lyd.Legg(ut, Slag(r, new[] { 210.0, 530, 1240 }, 0.03, 0.14), t + d + M(r, 0, 0.01), 0.5 * form(t));
+		return Lyd.Ferdig(ut, 0.68, 4200, 1.0);
 	}
 
 	static double[] Skip() {

@@ -15,11 +15,11 @@ var lvl := 1           ## Nivå (bare festninger)
 var mv := 0.0
 var on := 0            ## Id til skipet eller flyplassen enheten er om bord i
 var fuel := 0
-var bombed := 0        ## Bomber, torpedo, missiler eller sabotasje er brukt denne runden
-var sh := 3            ## Skudd igjen mot fly
+var bombed := 0        ## Bomber, torpedo, missiler, sabotasje eller avskjæring er brukt denne runden
+var sh := 3            ## Skudd igjen mot fly eller skip, eller miner igjen
 var sail := false      ## Datamotstanderens transportskip er på vei ut
 var expo := 0          ## Infiltratør: én bit for hver spiller som har avslørt den, til eierens neste runde
-var ord := ""          ## Stående ordre: goto, explore, sentry, skip eller fort
+var ord := ""          ## Stående ordre: goto, explore, sentry, skip, fort eller intercept
 var ord_n := 0         ## Runder igjen til enheten er befestet
 var ord_x := 0
 var ord_y := 0
@@ -46,7 +46,7 @@ func til_ordbok() -> Dictionary:
 	if bombed: u.bombed = bombed
 	if sail: u.sail = 1
 	if expo: u.expo = expo
-	if T.aa: u.sh = sh
+	if T.aa or T.coast or T.mines: u.sh = sh
 	return u
 
 static func fra_ordbok(q: Dictionary) -> Enhet:

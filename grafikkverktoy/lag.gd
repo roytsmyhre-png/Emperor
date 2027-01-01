@@ -2,7 +2,7 @@ extends Node
 ## Bygger 3D-modellene, tar bilde av dem og lagrer resultatet i ../grafikk. Kjøres slik:
 ## godot --path grafikkverktoy --rendering-method forward_plus -- [enheter] [skog] [fjell] [plakat] [bare=navn,navn] [ut=mappe]
 
-const REKKEFØLGE := ["army", "tank", "artillery", "general", "radar", "airfield", "sam", "fortress", "fortress2", "fortress3", "fighter", "bomber", "patrol", "transport", "destroyer", "sub", "carrier", "battleship", "by1", "by2", "by3", "mur1", "mur2", "mur3", "wall", "bags", "barracks", "industry", "road", "rail", "obs", "jern", "olje", "torpedo", "recon", "cruiser", "spy"]
+const REKKEFØLGE := ["army", "tank", "artillery", "general", "radar", "airfield", "sam", "fortress", "fortress2", "fortress3", "fighter", "bomber", "patrol", "transport", "destroyer", "sub", "carrier", "battleship", "by1", "by2", "by3", "mur1", "mur2", "mur3", "wall", "bags", "barracks", "industry", "road", "rail", "obs", "jern", "olje", "torpedo", "recon", "cruiser", "spy", "by4", "by5", "jet", "strike", "rocket", "coastal", "railgun", "pioneer", "minelayer", "mine", "seamine", "nsub", "silo", "abm", "satellite", "uran"]
 const KOLONNER := 7   ## Som i figurer.gd
 const CELLE := 192
 const FARGER := ["#6f6d68", "#a02a1f", "#c1932a", "#6d3492", "#c4ccd2"] ## Nøytral og de fire rikene, dempet
@@ -159,7 +159,7 @@ func enheter(bare: PackedStringArray) -> void:
 			var b := await knips()
 			b.convert(Image.FORMAT_RGBA8)
 			b.resize(CELLE, CELLE, Image.INTERPOLATE_LANCZOS)
-			if o == 0 and not navn in ["fighter", "bomber", "torpedo", "recon"]: sk = await skygge(Vector2i(CELLE, CELLE)) # flyene får skygge i spillet
+			if o == 0 and not navn in ["fighter", "bomber", "torpedo", "recon", "jet", "strike"]: sk = await skygge(Vector2i(CELLE, CELLE)) # flyene får skygge i spillet
 			tavler[o].blit_rect(sett_sammen(b, sk), Rect2i(0, 0, CELLE, CELLE), Vector2i(k % KOLONNER, k / KOLONNER) * CELLE)
 	for o in 5: tavler[o].save_webp(ut + "figurer%d.webp" % o, true, 0.92)
 

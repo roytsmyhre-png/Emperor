@@ -304,6 +304,188 @@ func _bomber() -> void:
 		loft([ell(19, 3, 0.3, 1), ell(16, 3.6, 2, 2), ell(11, 3.4, 0.8, 1.4)], stoff(Color("#25343c"), 0.06, 0.5), true))
 
 
+## Jetfly med pilvinger: L er halve lengden, V er vingespennet, last er bomber under vingene
+func jetfly(L: float, V: float, farge: Color, last: bool) -> void:
+	i_gruppe(Vector3(0, 10, 0), 0.62, func() -> void:
+		var m := lakk(farge, 0.42)
+		var glass := stoff(Color("#1e2c35"), 0.05, 0.6)
+		loft([ell(L + 3, -0.2, 0.3, 0.3), ell(L - 4, 0, 1.9, 1.8), ell(L * 0.45, 0.3, 3.3, 3.1), ell(-L * 0.3, 0.4, 3.9, 3.3), ell(-L * 0.8, 0.5, 2.9, 2.7), ell(-L, 0.5, 2.3, 2.2)], m, true)
+		loft([ell(-L + 0.2, 0.5, 2.2, 2.1), ell(-L - 2, 0.5, 1.8, 1.7)], stål(Color("#1f2023")), true)
+		loft([ell(-L - 1.9, 0.5, 1.3, 1.2), ell(-L - 2.3, 0.5, 1.1, 1)], stoff(Color("#ff9a3c"), 0.7, 0.0, 1.6), true)
+		loft([ell(L * 0.62, 2.4, 0.3, 0.6), ell(L * 0.48, 3.6, 1.7, 1.7), ell(L * 0.22, 3.7, 1.8, 1.6), ell(0, 2.9, 0.4, 0.6)], glass, true)
+		for s in [-1.0, 1.0]:
+			boks(Vector3(9, 4, 2.4), Vector3(L * 0.12, -2, s * 3.9), m) # luftinntak
+			boks(Vector3(0.5, 3.2, 1.9), Vector3(L * 0.12 + 4.7, -1.6, s * 3.9), stål(Color("#17181a")))
+			vinge(Vector3(0, 0, s * 2), Vector3(-L * 0.52, 0.2, s * V), 17, 5.5, 1.1, m)
+			vinge(Vector3(-L * 0.3, 0.35, s * V * 0.6), Vector3(-L * 0.41, 0.4, s * V * 0.8), 9.6, 7.4, 1.2, merke())
+			vinge(Vector3(-L * 0.78, 0.8, 0), Vector3(-L * 1.05, 1, s * 10.5), 8, 3.4, 0.6, m)
+			if last:
+				for z in [8.5, 13.5]:
+					stang(Vector3(-L * 0.12 - z * 0.45 - 5, -2.4, s * z), Vector3(-L * 0.12 - z * 0.45 + 6, -2.4, s * z), 1.25, stoff(Color("#5b5f45"), 0.6), 0.7)
+			else: stang(Vector3(-L * 0.52 - 6, 0.2, s * V), Vector3(-L * 0.52 + 7, 0.2, s * V), 0.8, stoff(Color("#c9c8c0"), 0.5), 0.3)
+		loft([PackedVector3Array([Vector3(-L * 0.55, 2.5, -0.5), Vector3(-L * 0.55, 2.5, 0.5), Vector3(-L * 0.98, 2.5, 0.5), Vector3(-L * 0.98, 2.5, -0.5)]), PackedVector3Array([Vector3(-L * 0.92, 12.5, -0.2), Vector3(-L * 0.92, 12.5, 0.2), Vector3(-L * 1.12, 12.5, 0.2), Vector3(-L * 1.12, 12.5, -0.2)])], merke()))
+
+func _jet() -> void: jetfly(27, 21, Color("#686d70"), false)
+func _strike() -> void: jetfly(29, 24, Color("#4a5140"), true)
+
+func _rocket() -> void: ## lastebil med rakettrør
+	skrått(func() -> void:
+		var m := lakk()
+		for x in [-17, -8, 15]: for z in [-8.5, 8.5]: hjul(Vector3(x, 4.8, z), 4.8, 3.4)
+		boks(Vector3(46, 3.4, 13), Vector3(0, 6, 0), m)
+		boks(Vector3(11, 11, 15), Vector3(15.5, 9, 0), m)
+		boks(Vector3(0.5, 4.8, 12.5), Vector3(21.1, 13.6, 0), stoff(Color("#1d262b"), 0.1, 0.4))
+		boks(Vector3(6, 4, 0.5), Vector3(16, 14, 7.5), stoff(Color("#1d262b"), 0.1, 0.4))
+		boks(Vector3(11.3, 1.6, 15.3), Vector3(15.5, 11, 0), merke())
+		søyle(6, 5, 5, Vector3(-9, 9, 0), stål())
+		var d := Vector3(0.87, 0.5, 0)
+		var opp := Vector3(-0.5, 0.87, 0)
+		for rad in 3: for z in 5:
+			var a := Vector3(-22, 11.5, (z - 2) * 3.5) + opp * (rad * 3.5)
+			stang(a, a + d * 31, 1.6, stål(Color("#4b4e48")))
+			stang(a + d * 30.6, a + d * 31.4, 1.15, stoff(Color("#121212"), 0.9))
+		for k in [8.0, 23.0]: boks(Vector3(1.6, 11.5, 18.5), Vector3(-22, 11.5, 0) + d * k - opp * 2, m, Vector3(0, 0, 0.52)), SKRÅ, Vector3(-1, 0, 2))
+
+func _coastal() -> void: ## betongstilling med to store sjømålsmissiler
+	skrått(func() -> void:
+		søyle(25, 24, 2.5, Vector3.ZERO, betong(), 8)
+		sekker(Vector3(19, 2.5, -14), Vector3(19, 2.5, 14), 2)
+		boks(Vector3(15, 9, 13), Vector3(-13, 2.5, -9), betong())
+		boks(Vector3(16, 1.8, 14), Vector3(-13, 11.5, -9), merke())
+		boks(Vector3(0.5, 2.2, 8), Vector3(-5.4, 7.5, -9), stoff(Color("#14181a"), 0.3))
+		søyle(8, 7, 4, Vector3(2, 2.5, 3), stål())
+		var d := Vector3(0.9, 0.44, 0)
+		for z in [-2.0, 8.0]:
+			boks(Vector3(4, 7, 3), Vector3(-2, 5, z), stål())
+			stang(Vector3(-13, 7.5, z), Vector3(-13, 7.5, z) + d * 30, 1.3, stål())
+			rakett(Vector3(-15, 11, z), d, 42)
+		stang(Vector3(-15, 13, -11), Vector3(-15, 25, -11), 0.7, stål())
+		boks(Vector3(1.2, 5, 9), Vector3(-15, 23, -11), stål(Color("#5b5f60")), Vector3(0, 0.5, 0.15)), SKRÅ, Vector3(0, 0, 2))
+
+func _railgun() -> void: ## svær kanon på jernbanevogn
+	i_gruppe(Vector3(-1, 0, 2), 0.6, func() -> void:
+		var m := lakk()
+		boks(Vector3(62, 0.8, 15), Vector3.ZERO, stoff(Color("#4e4a45"), 1.0))
+		for k in 13: boks(Vector3(2, 0.7, 13), Vector3(-29 + k * 4.8, 0.8, 0), stoff(Color("#33261b"), 1.0))
+		for z in [-4.5, 4.5]: boks(Vector3(62, 1, 0.8), Vector3(0, 1.5, z), stål(Color("#80858a")))
+		for x in [-23, -17, -11, 11, 17, 23]: for z in [-5, 5]: rør(2.7, 2.7, 1.2, Vector3(x, 5.2, z), stål(Color("#2b2d2f")), Vector3(PI / 2, 0, 0))
+		for x in [-17, 17]: boks(Vector3(19, 3, 9), Vector3(x, 6, 0), stål())
+		boks(Vector3(53, 4, 11), Vector3(0, 9, 0), m)
+		boks(Vector3(53.3, 1.3, 11.4), Vector3(0, 10.4, 0), merke())
+		boks(Vector3(13, 9, 10), Vector3(-19, 13, 0), m)
+		boks(Vector3(13.4, 1, 10.6), Vector3(-19, 22, 0), stål())
+		for z in [-4.2, 4.2]: plate([Vector2(-9, 13), Vector2(-2, 23), Vector2(4, 23), Vector2(11, 13)], z - 0.7, z + 0.7, m)
+		var d := Vector3(0.87, 0.49, 0)
+		var a := Vector3(-8, 16, 0)
+		stang(a, a + d * 17, 3.6, stål(Color("#3d4043")), 3.1)
+		stang(a + d * 17, a + d * 45, 2.3, stål(Color("#4a4d50")), 1.7)
+		stang(a + d * 43, a + d * 46, 2.3, stål())
+		stang(a + d * 3 + Vector3(0, 4, 0), a + d * 20 + Vector3(0, 4, 0), 1.2, m))
+
+func _pioneer() -> void: ## soldat som søker etter miner, og en som graver ned en
+	i_gruppe(Vector3(0, 0, 4), 0, func() -> void:
+		her.scale = Vector3.ONE * 1.6
+		soldat(Vector3(-7, 0, -4), -0.5)
+		i_gruppe(Vector3(5, 0, 2), -0.7, func() -> void:
+			stang(Vector3(3, 15, 0), Vector3(13, 1.4, 0), 0.5, stål())
+			rør(3.6, 3.6, 0.7, Vector3(14, 1, 0), stål(Color("#2c2f31")))
+			rør(3.7, 3.7, 0.3, Vector3(14, 1.5, 0), merke()))
+		soldat(Vector3(5, 0, 2), -0.7))
+	i_gruppe(Vector3(-16, 0, 15), 0, func() -> void:
+		rør(5, 5, 2.2, Vector3(0, 1.2, 0), lakk(Color("#4b4d38"), 0.5))
+		rør(2, 2, 1, Vector3(0, 2.8, 0), merke()))
+
+func _minelayer() -> void: ## lavt skip med miner på skinner akterut
+	til_sjøs(func() -> void:
+		skrog(52, 8, 6, grå(), stoff(Color("#494b4d"), 0.9), 0.9)
+		bro(Vector3(7, 6, 0), Vector3(12, 6, 9))
+		bro(Vector3(8, 12, 0), Vector3(7, 4, 7))
+		skorstein(Vector3(-1, 6, 0), 2.3, 9)
+		mast(Vector3(5, 16, 0), 12)
+		skipstårn(Vector3(18, 7, 0), 2.4, 1, 6)
+		for z in [-4.2, 4.2]:
+			stang(Vector3(-25, 6.8, z), Vector3(-5, 6.8, z), 0.4, stål(Color("#80858a")))
+			for k in 4: kule(2.3, Vector3(-22.5 + k * 5, 9, z), stål(Color("#26282a")))
+		flagg(Vector3(-25.5, 6, 0), 10, 6))
+
+func _mine() -> void: ## tre miner halvt nede i jorda, og et flagg
+	for v: Vector3 in [Vector3(-13, 0, 6), Vector3(12, 0, 11), Vector3(3, 0, -10)]:
+		i_gruppe(v, 0, func() -> void:
+			søyle(10.5, 8, 1.6, Vector3.ZERO, stoff(Color("#453826"), 1.0), 11)
+			rør(6.6, 6.6, 3.4, Vector3(0, 2.6, 0), lakk(Color("#4b4d38"), 0.5))
+			rør(2.6, 2.6, 1.6, Vector3(0, 5, 0), merke()))
+	stang(Vector3(-3, 0, 0), Vector3(-3, 25, 0), 0.8, tre())
+	plate([Vector2(-3, 14), Vector2(-3, 25), Vector2(13, 19.5)], -0.4, 0.4, merke())
+
+func _seamine() -> void: ## hornmine som flyter halvt under vann
+	for v: Array in [[Vector3(-9, 0, 4), 9.5], [Vector3(13, 0, -6), 7.0]]:
+		i_gruppe(v[0], 0.4, func() -> void:
+			var r: float = v[1]
+			kule(r, Vector3(0, r * 0.35, 0), stål(Color("#2b2e30")))
+			rør(r * 1.02, r * 1.02, r * 0.22, Vector3(0, r * 0.5, 0), merke())
+			for h: Vector3 in [Vector3(0, 1, 0), Vector3(0.75, 0.66, 0), Vector3(-0.75, 0.66, 0), Vector3(0, 0.66, 0.75), Vector3(0, 0.66, -0.75), Vector3(0.9, 0.1, 0.45), Vector3(-0.9, 0.1, 0.45)]:
+				var p := Vector3(0, r * 0.35, 0) + h.normalized() * r
+				stang(p, p + h.normalized() * r * 0.36, r * 0.13, stål(Color("#8a8d8f"))))
+
+func _silo() -> void: ## åpen silo i betong med missilet på vei ut
+	skrått(func() -> void:
+		søyle(26, 25, 2.5, Vector3.ZERO, betong(), 8)
+		søyle(13, 12.5, 3, Vector3(2, 2.5, 0), stål(Color("#4b4f52")), 24)
+		søyle(10, 10, 0.4, Vector3(2, 5.4, 0), stoff(Color("#0c0d0e"), 1.0), 24)
+		for s in [-1.0, 1.0]: boks(Vector3(20, 2.4, 9), Vector3(2, 4.6, s * 17.5), stål(Color("#5e6265")), Vector3(s * 0.5, 0, 0))
+		søyle(5, 5, 21, Vector3(2, 3, 0), stoff(Color("#c4c4bb"), 0.45, 0.2), 20)
+		søyle(5.1, 5.1, 2.4, Vector3(2, 17, 0), merke(), 20)
+		søyle(5, 2.6, 7, Vector3(2, 24, 0), stoff(Color("#c4c4bb"), 0.45, 0.2), 20)
+		søyle(2.6, 0.3, 5, Vector3(2, 31, 0), stoff(Color("#25282a"), 0.5), 20)
+		boks(Vector3(9, 7, 10), Vector3(-19, 2.5, 0), betong())
+		boks(Vector3(9.6, 1.5, 10.6), Vector3(-19, 9.5, 0), merke())
+		stang(Vector3(-20, 10, 3), Vector3(-20, 21, 3), 0.5, stål()), SKRÅ, Vector3(0, 0, 3))
+
+func _abm() -> void: ## loddrette rakettrør og en stor radarflate
+	skrått(func() -> void:
+		søyle(25, 24, 2.5, Vector3.ZERO, betong(), 8)
+		boks(Vector3(17, 11, 17), Vector3(9, 2.5, 2), lakk())
+		boks(Vector3(17.4, 1.6, 17.4), Vector3(9, 9.5, 2), merke())
+		for x in 3: for z in 3:
+			søyle(2.2, 2.2, 4, Vector3(4 + x * 5, 13.5, -3 + z * 5), stål(Color("#3a3d3f")), 12)
+			søyle(1.5, 0.2, 3.4, Vector3(4 + x * 5, 17.2, -3 + z * 5), stoff(Color("#c4c4bb"), 0.5), 12)
+		boks(Vector3(9, 8, 12), Vector3(-13, 2.5, 0), betong())
+		boks(Vector3(2.4, 19, 17), Vector3(-12, 10, 0), stål(Color("#565b5e")), Vector3(0, 0, 0.3))
+		boks(Vector3(0.6, 16, 14), Vector3(-10.9, 11.6, 0), stoff(Color("#23282b"), 0.5), Vector3(0, 0, 0.3)), SKRÅ, Vector3(0, 0, 2))
+
+func _satellite() -> void:
+	i_gruppe(Vector3(0, 17, 0), 0.5, func() -> void:
+		her.rotation.z = 0.25
+		var gull := stoff(Color("#9a7a35"), 0.35, 0.8)
+		boks(Vector3(11, 13, 11), Vector3(0, -6.5, 0), gull)
+		boks(Vector3(11.4, 2, 11.4), Vector3(0, 0, 0), merke())
+		for s in [-1.0, 1.0]:
+			stang(Vector3(0, 0, s * 5), Vector3(0, 0, s * 10), 0.7, stål())
+			boks(Vector3(12, 0.6, 20), Vector3(0, -0.3, s * 20), stoff(Color("#1b2b4a"), 0.25, 0.5))
+			for k in 5: boks(Vector3(12.3, 0.8, 0.4), Vector3(0, -0.4, s * (10.2 + k * 4.9)), stål(Color("#9a9da0")))
+		loft([ellv(7, 0.8, 0.8), ellv(9, 4.5, 4.5), ellv(11.5, 7, 7)], stoff(Color("#d5d5cf"), 0.5), true)
+		stang(Vector3(0, 7, 0), Vector3(0, 16, 0), 0.4, stål()))
+
+func _uran() -> void: ## steinbrudd med gulgrønn malm og tønner
+	var berg := stoff(Color("#45423f"), 0.95)
+	var malm := stoff(Color("#8fa82e"), 0.6, 0.0, 0.35)
+	for q: Array in [[-12, -9, 14], [9, -12, 15], [-1, -16, 12]]: stein_haug(Vector3(q[0], 0, q[1]), q[2], berg)
+	for q: Array in [[-17, 8, 5], [4, 2, 6], [-5, 7, 4.5], [20, -2, 5], [-4, -3, 5]]: stein_haug(Vector3(q[0], 0, q[1]), q[2], malm)
+	for q: Array in [[12, 11], [18, 9], [15, 15]]:
+		søyle(3, 3, 7.5, Vector3(q[0], 0, q[1]), stoff(Color("#b59a1e"), 0.5, 0.2))
+		søyle(3.1, 3.1, 1.4, Vector3(q[0], 3, q[1]), stoff(Color("#161616"), 0.7))
+
+func _nsub() -> void: ## bredt, rundt skrog med tårn og missilluker
+	til_sjøs(func() -> void:
+		var m := lakk(Color("#23282c"), 0.3)
+		skrog(64, 6.2, 3.4, m, stoff(Color("#1d2022"), 0.9), 0.3)
+		loft([_t(10, 3.2, 6.5, 2.4), _t(10, 9, 6, 2.2), _t(10, 14, 5.2, 1.9)], m, true)
+		loft([_t(10, 11.2, 5.7, 2.15), _t(10, 13, 5.4, 2.05)], merke(), true)
+		boks(Vector3(4, 0.7, 15), Vector3(11, 10, 0), m)
+		for k in 5: for z in [-2.0, 2.0]: søyle(1.5, 1.5, 0.7, Vector3(-1 - k * 4, 3.6, z), stål(Color("#5d6265")), 12)
+		stang(Vector3(9, 13, 0), Vector3(9, 21, 0), 0.5, stål())
+		vinge(Vector3(-27, 3, 0), Vector3(-30, 12, 0), 6, 4, 0.9, m))
+
 func _torpedo() -> void:
 	i_gruppe(Vector3(0, 10, 0), 0.62, func() -> void:
 		var m := lakk(Color("#3f4a52"), 0.45)
@@ -530,10 +712,10 @@ func _battleship() -> void:
 func by(n: int) -> void:
 	var vegger := ["#8a8172", "#776a58", "#9a917f", "#6a5a4c", "#7f7f7c"].map(func(c: String) -> Material: return stoff(Color(c), 0.95))
 	var tak := [stoff(Color("#3a3c41"), 0.8), stoff(Color("#54382b"), 0.9), stoff(Color("#463f38"), 0.9), stoff(Color("#5a3d2f").lerp(lag_farge, 0.5), 0.85), stoff(Color("#46362c").lerp(lag_farge, 0.45), 0.85)]
-	var R: float = [17, 24, 29][n - 1]
+	var R: float = [17, 24, 29, 29, 29][n - 1]
 	søyle(R + 3, R + 3, 0.3, Vector3.ZERO, stoff(Color("#4d473a"), 1.0), 30)
 	var her_er: Array[Vector3] = [Vector3(0, 7.5, 0)] # x, radius, z
-	var antall: int = [15, 30, 46][n - 1]
+	var antall: int = [15, 30, 46, 58, 66][n - 1]
 	for forsøk in 900:
 		if antall <= 0: break
 		var a := rng.randf() * TAU
@@ -544,11 +726,11 @@ func by(n: int) -> void:
 		if her_er.any(func(q: Vector3) -> bool: return Vector2(q.x - p.x, q.z - p.z).length() < q.y + r * 0.86): continue
 		her_er.append(Vector3(p.x, r, p.z))
 		antall -= 1
-		var h: float = rng.randf_range(4.5, 7) + midt * [2, 6, 12][n - 1]
+		var h: float = rng.randf_range(4.5, 7) + midt * [2, 6, 12, 19, 26][n - 1]
 		hus(p, Vector3(rng.randf_range(6, 8.5), h, rng.randf_range(5, 6.6)), 0.25 + (PI / 2 if rng.randf() < 0.4 else 0.0) + rng.randf_range(-0.08, 0.08), vegger[rng.randi() % 5], tak[rng.randi() % 5])
 	i_gruppe(Vector3.ZERO, 0.25, func() -> void: # kirke eller rådhus i midten
 		var s := stoff(Color("#8f897c"), 0.95)
-		var hh: float = [9, 12, 15][n - 1]
+		var hh: float = [9, 12, 15, 17, 19][n - 1]
 		hus(Vector3(2, 0, 0), Vector3(12, hh, 7), 0, s, tak[0], 6)
 		boks(Vector3(6, hh * 1.7, 6), Vector3(-6, 0, 0), s)
 		søyle(4.4, 0.1, hh * 1.05, Vector3(-6, hh * 1.7, 0), tak[0], 4)
@@ -557,13 +739,15 @@ func by(n: int) -> void:
 		flagg(Vector3(7, hh + 3, 0), 15 + n * 2, 11 + n))
 	if n > 1:
 		for k in n - 1:
-			var p := Vector3([R * 0.72, -R * 0.7][k], 0, [-R * 0.55, -R * 0.62][k])
+			var p := Vector3([R * 0.72, -R * 0.7, R * 0.9, -R * 0.92][k], 0, [-R * 0.55, -R * 0.62, -R * 0.2, -R * 0.15][k])
 			søyle(1.6, 1.1, 27, p, stoff(Color("#5b3f33"), 0.95), 12)
 			søyle(1.3, 1.3, 1.4, p + Vector3(0, 25.5, 0), stoff(Color("#1a1716"), 0.95), 12)
 
 func _by1() -> void: by(1)
 func _by2() -> void: by(2)
 func _by3() -> void: by(3)
+func _by4() -> void: by(4)
+func _by5() -> void: by(5)
 
 func mur(n: int) -> void: ## bare den fremre halvdelen, siden den tegnes oppå byen
 	var R := 28.0

@@ -4,7 +4,7 @@ extends Node
 
 const MØRK := Color("#0c0e10")
 const NØYTRAL := { color = "#8a8780", light = "#c9c5ba" }
-const REKKEFØLGE := ["army", "tank", "artillery", "general", "radar", "airfield", "sam", "fortress", "fortress2", "fortress3", "fighter", "bomber", "patrol", "transport", "destroyer", "sub", "carrier", "battleship", "by1", "by2", "by3", "mur1", "mur2", "mur3", "wall", "bags", "barracks", "industry", "road", "rail", "obs", "jern", "olje", "torpedo", "recon", "cruiser", "spy"] ## Som i grafikkverktoy/lag.gd
+const REKKEFØLGE := ["army", "tank", "artillery", "general", "radar", "airfield", "sam", "fortress", "fortress2", "fortress3", "fighter", "bomber", "patrol", "transport", "destroyer", "sub", "carrier", "battleship", "by1", "by2", "by3", "mur1", "mur2", "mur3", "wall", "bags", "barracks", "industry", "road", "rail", "obs", "jern", "olje", "torpedo", "recon", "cruiser", "spy", "by4", "by5", "jet", "strike", "rocket", "coastal", "railgun", "pioneer", "minelayer", "mine", "seamine", "nsub", "silo", "abm", "satellite", "uran"] ## Som i grafikkverktoy/lag.gd
 const KOLONNER := 7
 const CELLE := 192  ## Piksler per figur
 const PYNT := { "skog": [0, 12], "kratt": [12, 8], "myr": [20, 4] } ## Første celle og antall i skog.webp. Cellene dekker 96 x 96 enheter: ruten på 64 og 16 utenfor på hver side.

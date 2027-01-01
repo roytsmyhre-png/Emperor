@@ -11,11 +11,12 @@ var bygd := ""             ## Det den viste byen nettopp ble ferdig med
 var vei := {}              ## Valg av trasé: slag ("road" eller "rail"), legger, plan, goal
 var plass := {}            ## Valg av plass til en stasjon: t, goal
 var sikte := false         ## Neste klikk på kartet er et mål
+var atommål := -1          ## Ruten valgt som mål for missilet i siloen som er valgt
 var sti: Array = []        ## Ruter som vises med prikker
 var blink := false
 var alt := false           ## Hele kartet vises
 var opptatt := false       ## Motstanderne trekker
-var oppsett := { size = "middels", rivals = 2, diff = "normal" }
+var oppsett := { size = "middels", rivals = 2, diff = "normal", eras = [1, 2, 3, 4] }
 
 var kart := Kart.new()
 var mini := Minikart.new()
@@ -54,13 +55,17 @@ static func runder(n: int) -> String:
 	return "%d %s" % [n, "runde" if n == 1 else "runder"]
 
 static func navn(p: String) -> String:
-	return { "road": "Vei", "rail": "Jernbane", "research": "Forskning", "industry": "Industri", "wall": "Forsvarsverk", "barracks": "Kaserne" }.get(p, "") if not Motor.TYPES.has(p) else Motor.TYPES[p].n
+	return { "road": "Vei", "rail": "Jernbane", "research": "Forskning", "industry": "Industri", "wall": "Forsvarsverk", "barracks": "Kaserne", "satellite": "Satellitt" }.get(p, "") if not Motor.TYPES.has(p) else Motor.TYPES[p].n
 
 func mine() -> Array[Enhet]:
 	return Motor.units.filter(func(u: Enhet) -> bool: return u.o == ME)
 
 func byer() -> Array[By]:
 	return Motor.cities.filter(func(c: By) -> bool: return c.owner == ME)
+
+## Om spilleren kan se at byen er skadet nå
+func synlig_skade(c: By) -> bool:
+	return c.dmg > 0 and (alt or c.owner == ME or Motor.look(ME)[Motor.idx(c.x, c.y)] > 0)
 
 func ferdige() -> Array[By]: ## byer som nettopp er ferdige og ikke er vist ennå
 	return byer().filter(func(c: By) -> bool: return c.done != "")
@@ -144,7 +149,7 @@ func _bygg_vindu() -> void:
 	t.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	t.add_theme_color_override("font_color", Stil.TEKST)
 	h.add_child(t)
-	for k in 3:
+	for k in 4:
 		var l := Stil.tittel("", 21, false)
 		l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		l.add_theme_color_override("font_color", Stil.TEKST)
@@ -321,7 +326,10 @@ func _flyttlyd(u: Enhet, fra: Vector2i) -> void:
 func topptall() -> void:
 	var P := Motor.players[ME]
 	var sc := Motor.science(ME)
-	_tall[0].text = "Runde %d" % Motor.turn
+	_tall[0].text = "Runde %d, fase %d" % [Motor.turn, Motor.era(ME)]
+	_tall[3].text = "   ".join(["jern", "olje", "uran"].filter(func(k: String) -> bool: return Motor.needed(k) and (k != "uran" or Motor.era(ME) >= 3 or Motor.capacity(ME, k))).map(func(k: String) -> String: return "%s %d/%d" % [Motor.RES[k].n, Motor.used(ME, k), Motor.capacity(ME, k)]))
+	_tall[3].tooltip_text = "Enheter som bruker forsyningen, medregnet dem som bygges, og hvor mange den rekker til"
+	_tall[3].mouse_filter = Control.MOUSE_FILTER_STOP
 	_tall[1].text = "%d av %d byer" % [byer().size(), Motor.cities.size()]
 	_tall[2].text = "Forskning +%d" % sc
 	if P.goal:
@@ -346,6 +354,7 @@ func fullskjerm() -> void:
 # ---------- Valg ----------
 func velg(u: Enhet, flytt_kart := true) -> void:
 	valgt = u
+	atommål = -1
 	by = null
 	vei = {}
 	plass = {}
@@ -535,10 +544,21 @@ func saboter(u: Enhet, i: int) -> void:
 	toast(r.why if not r.ok else _siste_hendelse().text)
 	if r.ok: _etter(u)
 
+func rydd(u: Enhet, i: int) -> void:
+	if opptatt or not Motor.by_id(u.id): return
+	var r := Motor.sweep(u, i)
+	toast(r.why if not r.ok else "Minen er ryddet.")
+	if r.ok:
+		Lyd.spill("graving", -5)
+		_etter(u)
+
 ## Artilleri mot en rute. Står både garnison og forsvarsverk der, må spilleren velge. Returnerer false uten mål.
 func _sikt(u: Enhet, i: int) -> bool:
 	if Motor.sabotage_target(u, i):
 		saboter(u, i)
+		return true
+	if Motor.sweeps(u).has(i):
+		rydd(u, i)
 		return true
 	var foe := Motor.target(u, i)
 	var mur := Motor.breach(u, i)
@@ -551,11 +571,11 @@ func flytt(u: Enhet, x: int, y: int, sikker := false) -> void:
 	if opptatt or not Motor.by_id(u.id): return
 	if Motor.inside(x, y):
 		var i := Motor.idx(x, y)
-		if u.t == "bomber" and not sikker and Motor.strikes(u).filter(func(t: Dictionary) -> bool: return t.i == i).size() > 1:
+		if u.T.bomb and not sikker and Motor.strikes(u).filter(func(t: Dictionary) -> bool: return t.i == i).size() > 1:
 			toast("Velg bombemål i panelet.")
 			return
 		if _sikt(u, i): return
-		if u.t == "artillery" and Motor.foes_seen(ME, i):
+		if u.T.gun and Motor.foes_seen(ME, i):
 			skyt(u, i)
 			return
 	var før := _siste_hendelse()
@@ -638,6 +658,12 @@ func utfør(a: String) -> void:
 			oppdater(true)
 			return
 	var u := valgt
+	if u and u.T.nuke:
+		if a == "shoot":
+			sikte = true
+			toast("Velg målet på kartet.")
+			oppdater()
+		elif a == "launch": _skyt_opp()
 	if not u or u.T.fixed: return
 	match a:
 		"goto":
@@ -647,6 +673,12 @@ func utfør(a: String) -> void:
 		"sentry", "skip":
 			u.ord = a
 			_etter(u)
+		"intercept":
+			var r := Motor.guard(u)
+			if not r.ok: toast(r.why)
+			else:
+				toast("%s står klar til å avskjære fly innen %d felt." % [u.T.n, u.T.guard])
+				_etter(u)
 		"fort":
 			var r := Motor.fortify(u)
 			if not r.ok: toast(r.why)
@@ -661,7 +693,16 @@ func utfør(a: String) -> void:
 			if sab: saboter(u, sab[0].i)
 			elif t: skyt(u, t[0].i)
 			elif w: beleir(u, w[0].i)
-			else: toast("Ingen installasjon å sabotere på naborutene." if u.T.stealth else "Ingen mål innen skuddhold." if u.t == "artillery" else "Missilene er brukt, eller målet er for langt unna." if u.T.missile else "Bare artilleri og missilkryssere kan skyte på avstand.")
+			else: toast("Ingen installasjon å sabotere på naborutene." if u.T.stealth else "Ingen mål innen skuddhold." if u.T.gun else "Missilene er brukt, eller målet er for langt unna." if u.T.missile else "Bare artilleri, jernbaneartilleri, rakettbatterier, missilkryssere og atomubåter kan skyte på avstand.")
+		"lay":
+			var r := Motor.lay(u)
+			toast(r.why if not r.ok else "Minen er lagt. %d igjen." % u.sh)
+			if r.ok:
+				Lyd.spill("graving" if u.T.dom == Enhetstype.LAND else "skip", -5)
+				_etter(u)
+		"sweep":
+			var l := Motor.sweeps(u)
+			rydd(u, l[0] if l else -1)
 		"explore":
 			u.ord = "explore"
 			var fra := Vector2i(u.x, u.y)
@@ -673,10 +714,46 @@ func utfør(a: String) -> void:
 			var n := Motor.load_all(u)
 			toast("%d om bord." % n if n else "Ingen å laste her.")
 			oppdater()
+		"home":
+			_hjem(u)
 		"board":
 			Motor.board(u)
 			_etter(u)
 
+
+## Første klikk velger målet for missilet, klikk på samme rute igjen skyter det opp
+func _velg_atommål(i: int) -> void:
+	if atommål == i:
+		_skyt_opp()
+		return
+	if not Motor.players[ME].seen[i]: toast("Målet må være utforsket.")
+	elif Motor.dist(valgt, Motor.pos(i)) <= Motor.NUKE.radius + 1: toast("Målet er for nær siloen.")
+	else:
+		atommål = i
+		toast("")
+		oppdater(true)
+
+func _skyt_opp() -> void:
+	if atommål < 0 or not valgt or not valgt.T.nuke: return
+	var r := Motor.launch(valgt, atommål)
+	if not r.ok:
+		toast(r.why)
+		return
+	var hvor := Motor.place_name(atommål, ME)
+	atommål = -1
+	sikte = false
+	velg(null)
+	effekter()
+	lagre()
+	toast("Atommissilet er på vei mot %s. Det treffer når neste runde begynner." % hvor)
+
+## Sender enheten til nærmeste egne by. Fly kan også lande på flyplass og hangarskip, og skip trenger en havneby.
+func _hjem(u: Enhet) -> void:
+	var i := Motor.nearest_home(u)
+	if i < 0: toast("Finner ingen vei til en egen %s." % ("havneby" if u.T.dom == Enhetstype.SEA else "by"))
+	elif i == Motor.idx(u.x, u.y): toast("%s er alt framme." % u.T.n)
+	elif u.T.fuel and Motor.home(u).d > Motor.reach(u): toast("Drivstoffet rekker ikke til nærmeste landingsplass.")
+	else: _send(u, i % Motor.W, i / Motor.W)
 
 func _vis_info(t: String) -> void:
 	_info.text = t
@@ -772,6 +849,7 @@ func beskriv(x: int, y: int) -> String:
 	var u := valgt
 	var ut: Array[String] = [["Hav", "Slette", "Skog", "Fjell", "Myr, stanser landenheter. Angripere treffer %d prosentpoeng bedre" % roundi(Motor.BOG_HIT * 100)][Motor.ter[i]]]
 	if Motor.high[i]: ut[0] = "Fjell, høyde %d%s" % [Motor.high[i], ", kan ikke passeres av landenheter" if Motor.high[i] == Motor.PEAK else ""]
+	var r0 := Vector2i(x, y)
 	var mur := 0
 	if c:
 		var o := kjent_eier(c)
@@ -784,10 +862,13 @@ func beskriv(x: int, y: int) -> String:
 	elif Motor.by_river[i]: ut.append("Ved elv")
 	var r = Motor.res_at[i]
 	if r: ut.append("%s: %s" % [Motor.RES[r.k].n, Motor.RES[r.k].d])
+	if Motor.flights.any(func(f: Dictionary) -> bool: return Motor.dist(Motor.pos(f.i), r0) <= Motor.NUKE.radius): ut.append("Atommissil treffer her før neste runde")
+	if Motor.mines.has(i) and (alt or Motor.mine_known(ME, i)): ut.append("Mine fra %s" % Motor.players[Motor.mines[i].o].name if Motor.mines[i].o != ME else "Egen mine")
 	if mur: ut.append("Forsvarsverk nivå %d" % mur)
+	if c and synlig_skade(c): ut.append("Skadet, reparasjonen koster %d poeng" % c.dmg)
 	if u:
 		for w: String in Motor.PARTS:
-			if Motor.can_bomb(u, i, w): ut.append("Sjanse for å bombe %s%s %s" % ["" if w == "barracks" else "bort ett trinn av ", Motor.PARTS[w].all, pct(Motor.bomb_chance(u))])
+			if Motor.can_bomb(u, i, w): ut.append("Sjanse for å bombe %s%s %s" % ["" if w in ["barracks", "city"] else "bort ett trinn av ", Motor.PARTS[w].all, pct(Motor.bomb_chance(u))])
 		if Motor.breach(u, i): ut.append("Sjanse for å skyte bort ett nivå %s" % pct(Motor.siege_chance(u)))
 	var us := Motor.at(i).filter(func(v: Enhet) -> bool: return alt or Motor.sees(ME, v))
 	if us:
@@ -801,10 +882,10 @@ func beskriv(x: int, y: int) -> String:
 			var f := Motor.strongest(us, u, i)
 			var m := Motor.target(u, i)
 			if Motor.in_port(u, f, i): ut.append("Skip i by er svake mot landenheter")
-			if m: ut.append("%s: %s" % ["Missiler" if u.T.missile else "Artilleri", skudd(u, m, i)])
-			elif u.t == "artillery": ut.append("Ikke innen skuddhold")
+			if m: ut.append("%s: %s" % ["Missiler" if u.T.missile else u.T.n, skudd(u, m, i)])
+			elif u.T.gun: ut.append("Ikke innen skuddhold")
 			if Motor.sabotage_target(u, i): ut.append("Sjanse for sabotasje %s" % pct(Motor.sabotage_chance(u)))
-			elif u.t != "artillery": ut.append("Vinnersjanse %s" % pct(Motor.odds(u, f, i)) if Motor.can_hit(u, f, i) else "Kan ikke angripes av denne enheten")
+			elif not u.T.gun: ut.append("Vinnersjanse %s" % pct(Motor.odds(u, f, i)) if Motor.can_hit(u, f, i) else "Kan ikke angripes av denne enheten")
 			return " · ".join(ut)
 	if u and u.T.troop and c and c.owner != ME and P.mem.get(c.id, -1) != ME: ut.append("Sjanse for å innta %s" % pct(Motor.storm_chance(c, u, mur)))
 	return " · ".join(ut)
@@ -839,6 +920,9 @@ func _klikk(r: Vector2i, tving: bool) -> void:
 	if plass:
 		_velg_plass(i)
 		return
+	if sikte and valgt and valgt.T.nuke:
+		_velg_atommål(i)
+		return
 	var her := Motor.at(i).filter(func(v: Enhet) -> bool: return v.o == ME)
 	var c := Motor.city_at(i)
 	var u: Enhet = null if valgt and valgt.T.fixed else valgt
@@ -857,7 +941,7 @@ func _klikk(r: Vector2i, tving: bool) -> void:
 	else: _vis_info(beskriv(x, y))
 
 const PILER := { KEY_UP: Vector2i(0, -1), KEY_DOWN: Vector2i(0, 1), KEY_LEFT: Vector2i(-1, 0), KEY_RIGHT: Vector2i(1, 0), KEY_KP_8: Vector2i(0, -1), KEY_KP_2: Vector2i(0, 1), KEY_KP_4: Vector2i(-1, 0), KEY_KP_6: Vector2i(1, 0), KEY_KP_7: Vector2i(-1, -1), KEY_KP_9: Vector2i(1, -1), KEY_KP_1: Vector2i(-1, 1), KEY_KP_3: Vector2i(1, 1) }
-const TASTER := { KEY_N: "next", KEY_G: "goto", KEY_U: "explore", KEY_V: "sentry", KEY_O: "skip", KEY_B: "fort", KEY_S: "shoot", KEY_ESCAPE: "overview" }
+const TASTER := { KEY_N: "next", KEY_G: "goto", KEY_U: "explore", KEY_V: "sentry", KEY_O: "skip", KEY_B: "fort", KEY_S: "shoot", KEY_H: "home", KEY_J: "intercept", KEY_K: "lay", KEY_R: "sweep", KEY_ESCAPE: "overview" }
 
 func _input(e: InputEvent) -> void:
 	if not e is InputEventKey or not e.pressed or e.ctrl_pressed or e.alt_pressed or e.meta_pressed: return

@@ -259,11 +259,26 @@ func _tegn_byer() -> void:
 			_byer.draw_colored_polygon(v, Figurer.farge(r.owner))
 			v.append(a)
 			_byer.draw_polyline(v, Figurer.MØRK, 2.4, true)
+	_tegn_miner()
 	for c in Motor.cities:
 		if not spill.alt and not P.seen[Motor.idx(c.x, c.y)]: continue
 		_figur(_byer, "by%d" % c.size, spill.kjent_eier(c), c.x, c.y, 1.12)
 		var mur := spill.kjent_mur(c)
 		if mur: _figur(_byer, "mur%d" % mur, -1, c.x, c.y)
+		if spill.synlig_skade(c): _brann(c)
+
+## Miner du kjenner til, med vimpel i eierens farge
+func _tegn_miner() -> void:
+	for i: int in Motor.mines:
+		if spill.alt or Motor.mine_known(Spill.ME, i): _figur(_byer, "mine" if Motor.ter[i] else "seamine", Motor.mines[i].o, i % Motor.W, i / Motor.W, 0.72)
+
+## Branner og røyk over en skadet by, flere jo større skaden er
+func _brann(c: By) -> void:
+	for k in ceili(c.dmg / float(Motor.SHELL.dmg)):
+		var p := Vector2(c.x + [0.42, 0.68, 0.25][k % 3], c.y + [0.62, 0.45, 0.4][k % 3]) * RUTE
+		for n in 9: # røyken driver opp og til høyre
+			_byer.draw_circle(p + Vector2(n * n * 0.28, -n * 4.6), 3.5 + n * 1.15, Color(0.09, 0.085, 0.08, 0.5 - n * 0.05), true, -1, true)
+		for l: Array in [[7.0, Color(0.75, 0.24, 0.06, 0.35)], [4.2, Color("#e2701f")], [2.0, Color("#ffd27a")]]: _byer.draw_circle(p, l[0], l[1], true, -1, true)
 
 ## Enhetene som synes i ruten, og den som skal vises: valgt enhet, ellers den som forsvarer
 func _synlige(i: int) -> Array:
@@ -346,6 +361,24 @@ func _sone(x: int, y: int, r: int, farge: Color) -> void:
 	for w: Array in [[l * 1.8, Color(Figurer.MØRK, 0.6)], [l, farge]]:
 		for i in 4: _merker.draw_dashed_line(k[i], k[(i + 1) % 4], w[1], w[0], zoom * 0.2, true, true)
 
+## Båndet en satellitt ser denne runden. Det fortsetter på den andre siden av kartet.
+func _bånd(x0: int) -> void:
+	var farge := Color("#8fc7e8")
+	for d: int in [0, Motor.SAT.width]:
+		var x := posmod(x0 + d, Motor.W)
+		_merker.draw_dashed_line(_p(x, 0), _p(x, Motor.H), Color(farge, 0.55), maxf(1.5, zoom * 0.03), zoom * 0.35, true, true)
+	for d: int in Motor.SAT.width: _merker.draw_rect(Rect2(_p(posmod(x0 + d, Motor.W), 0), Vector2(zoom, zoom * Motor.H)), Color(farge, 0.05))
+
+## Sikte over ruten et atommissil skal treffe
+func _atommål(i: int) -> void:
+	if not spill.alt and not Motor.players[Spill.ME].seen[i]: return
+	var q := Motor.pos(i)
+	_sone(q.x, q.y, Motor.NUKE.radius, RØD)
+	var m := _p(q.x + 0.5, q.y + 0.5)
+	for w: Array in [[maxf(3, zoom * 0.1), Color(Figurer.MØRK, 0.7)], [maxf(1.5, zoom * 0.05), RØD]]:
+		_merker.draw_arc(m, zoom * 0.55, 0, TAU, 40, w[1], w[0], true)
+		for v: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]: _merker.draw_line(m + v * zoom * 0.3, m + v * zoom * 0.8, w[1], w[0], true)
+
 func _tegn_merker() -> void:
 	if not Motor.klar or laast: return
 	var u := spill.valgt
@@ -359,19 +392,27 @@ func _tegn_merker() -> void:
 		_merker.draw_circle(p, r + maxf(1, z * 0.03), Figurer.MØRK, true, -1, true)
 		_merker.draw_circle(p, r, RØD if sist else Color.WHITE, true, -1, true)
 	_hver_rute(_enhetsmerker)
+	for s: Array in Motor.players[Spill.ME].sats: _bånd(Motor.sat_start(s))
+	for f: Dictionary in Motor.flights: _atommål(f.i)
+	if spill.atommål >= 0: _atommål(spill.atommål)
 	if spill.plass and c: # hvor stasjonen kan stå, og hva den dekker fra valgt rute
 		_sone(c.x, c.y, Motor.SITE, Color.WHITE)
 		if spill.plass.goal >= 0:
 			var q := Motor.pos(spill.plass.goal)
 			var t: String = spill.plass.t
-			_sone(q.x, q.y, Motor.SAM.range if t == "sam" else Motor.sight_type(t, Spill.ME), GUL)
+			_sone(q.x, q.y, Motor.cover(t, Spill.ME), GUL)
 			_merker.draw_texture_rect(Figurer.sprite(t, Spill.ME), Rect2(_p(q.x, q.y), Vector2(z, z)), false, Color(1, 1, 1, 0.75))
 	if u:
 		var g: Enhet = (null if u.on else u) if u.t == "general" else Motor.leader(u)
 		if g: _sone(g.x, g.y, Motor.command(g), GRØNN) # dekningen til generalen
 		for t: Dictionary in Motor.sabotages(u): _hjørner(t.i % Motor.W, t.i / Motor.W, GUL)
-		if u.T.fixed: _sone(u.x, u.y, Motor.SAM.range if u.t == "sam" else Motor.sight(u), GUL)
+		for i: int in Motor.sweeps(u): _hjørner(i % Motor.W, i / Motor.W, GUL)
+		if u.T.fixed: _sone(u.x, u.y, Motor.cover(u.t, u.o), GUL)
 		if u.T.rounds: _sone(u.x, u.y, Motor.sight(u), GUL) # synsfeltet
+		if u.ord == "intercept": _sone(u.x, u.y, u.T.guard, GUL)
+		if u.T.dom == Enhetstype.SEA:
+			for v in Motor.units:
+				if v.T.coast and v.o != Spill.ME and Motor.sees(Spill.ME, v): _sone(v.x, v.y, Motor.COAST.range, RØD)
 		if u.T.dom == Enhetstype.AIR:
 			for v in Motor.units:
 				if v.T.aa and not v.on and v.o != Spill.ME and Motor.sees(Spill.ME, v): _sone(v.x, v.y, Motor.SAM.range, RØD)
@@ -416,7 +457,7 @@ func _enhetsmerker(i: int, us: Array) -> void:
 	if us.size() > 1: _merke(_p(x, y), s, str(us.size()), Figurer.MØRK, Color.WHITE)
 	elif u.hold: _merke(_p(x, y), s, str(u.hold.size()), Color.WHITE, Figurer.MØRK)
 	if u.o == Spill.ME and z > 20:
-		var t: String = { "sentry": "V", "goto": "G", "explore": "U", "fort": "" if u.dug else "B" }.get(u.ord, "")
+		var t: String = { "sentry": "V", "goto": "G", "explore": "U", "fort": "" if u.dug else "B", "intercept": "J" }.get(u.ord, "")
 		if t: _merke(_p(x + 1, y + 1) - Vector2(s, s) * 0.9, s * 0.85, t, GUL, Figurer.MØRK)
 
 
@@ -425,7 +466,7 @@ const SMELL := 0.48 # sekunder
 
 ## start er sekunder til hendelsen begynner, treff er sekunder fra den begynner til det smeller
 func ny_smell(f: Dictionary, fra, start := 0.0, treff := 0.0) -> void:
-	smell.append({ x = f.x, y = f.y, fra = fra, missil = f.get("a", "") in ["missile", "sam"], vent = maxf(0.01, treff) / SMELL, t = -(start + treff) / SMELL })
+	smell.append({ x = f.x, y = f.y, fra = fra, atom = f.get("a", "") == "atom", missil = f.get("a", "") in ["missile", "sam"], vent = maxf(0.01, treff) / SMELL, t = -(start + treff) / SMELL })
 
 ## Midten av en rute, målt i vinduet
 func skjermpunkt(x: int, y: int) -> Vector2:
@@ -433,16 +474,43 @@ func skjermpunkt(x: int, y: int) -> Vector2:
 
 func _process(dt: float) -> void:
 	if not smell: return
-	for b in smell: b.t += dt / SMELL
+	for b in smell: b.t += dt / SMELL * (0.16 if b.atom and b.t >= 0 else 1.0)
 	smell = smell.filter(func(b: Dictionary) -> bool: return b.t < 1)
 	_smell.queue_redraw()
 
 func _kule(p: Vector2, r: float, farge: Color) -> void:
 	for k in 4: _smell.draw_circle(p, r * (1 - k * 0.2), Color(farge, farge.a * 0.4), true, -1, true)
 
+## Atomeksplosjon: et glimt, en trykkbølge langs bakken og en sopp som stiger
+func _tegn_atom(b: Dictionary) -> void:
+	var t: float = b.t
+	var z := zoom * 1.5
+	var p := _p(b.x + 0.5, b.y + 0.6)
+	var a := minf(1, (1 - t) * 2.2)
+	if t < 0.12: _smell.draw_circle(p, z * (1.5 + t * 22), Color(1, 0.97, 0.88, 0.85 * (1 - t / 0.12)), true, -1, true)
+	_smell.draw_set_transform(p, 0, Vector2(1, 0.45))
+	_smell.draw_arc(Vector2.ZERO, z * (0.4 + 2.6 * sqrt(t)), 0, TAU, 60, Color(0.85, 0.78, 0.66, 0.5 * a), z * 0.22 * (1 - t), true)
+	_smell.draw_set_transform(Vector2.ZERO)
+	var h := z * (0.5 + 2.0 * (1 - pow(1 - t, 2)))
+	var glo := maxf(0, 1 - t * 1.7)
+	for k in 9: # støv ved foten
+		var v := k * TAU / 9
+		_kule(p + Vector2(cos(v) * z * (0.35 + t * 0.9), sin(v) * z * 0.22), z * (0.24 + t * 0.2), Color(0.2, 0.17, 0.14, 0.75 * a))
+	for k in 12: # stilken
+		var s := k / 11.0
+		_kule(p - Vector2(0, h * s), z * (0.24 - 0.08 * sin(s * PI)), Color(Color(0.24, 0.2, 0.17).lerp(Color("#d8641e"), glo * 0.8), 0.9 * a))
+	for k in 14: # hatten
+		var v := k * TAU / 14
+		var r := z * (0.3 + 0.5 * sqrt(t))
+		_kule(p - Vector2(0, h) + Vector2(cos(v) * r, sin(v) * r * 0.42), z * (0.28 + t * 0.2), Color(Color(0.28, 0.23, 0.2).lerp(Color("#f08a2c"), glo), 0.9 * a))
+	_kule(p - Vector2(0, h), z * (0.42 + t * 0.2), Color(Color(0.3, 0.25, 0.21).lerp(Color("#ffd07a"), glo), a))
+
 func _tegn_smell() -> void:
-	var z := zoom
 	for b in smell:
+		if b.atom and b.t >= 0:
+			_tegn_atom(b)
+			continue
+		var z := zoom
 		var mål := Vector2(b.x + 0.5, b.y + 0.5)
 		if b.t < 0: # granat på vei
 			var k: float = 1 + b.t / b.vent
